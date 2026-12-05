@@ -1,0 +1,309 @@
+import { Fragment, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import Topbar from "./Topbar";
+import { Stat } from "./ui";
+import { CONFIGS } from "../pages/dataPageConfigs";
+import { useLanguage } from "../i18n";
+
+const DETAIL_LABELS = {
+  id: "ID", n: "Name", e: "Email", p: "Phone Number", u: "University",
+  role: "Role", requesterRole: "Requester Role", r: "Route", d: "Driver",
+  t: "Time", s: "Status", a: "Against", sub: "Subject", priority: "Priority",
+  submitted: "Submitted", access: "Access", license: "License Number",
+  vehicle: "Vehicle", plate: "Plate Number", seats: "Seats", location: "Location",
+  targetRole: "Target Role", st: "Rating", c: "Comment", w: "Date",
+};
+
+// Generic page: header, stat cards, filter pills, search, sort,
+// pagination, CSV export, and a table / card-grid / list body.
+export default function DataPage({ name }) {
+  const cfg = CONFIGS[name];
+  const { t } = useLanguage();
+  const [modal, setModal] = useState(null);
+  const [params] = useSearchParams();
+
+  const initialFilter = params.get("f");
+  const [data, setData] = useState(cfg.data);
+  const [filter, setFilter] = useState(
+    cfg.filters?.some((f) => f.f === initialFilter) ? initialFilter : "all"
+  );
+  const [query, setQuery] = useState(params.get("q") || "");
+  const [sortOn, setSortOn] = useState(false);
+  const [pgNum, setPgNum] = useState(1);
+
+  const q = query.trim().toLowerCase();
+  const matches = (x) =>
+    filter === "all" ||
+    (cfg.match ? cfg.match(x, filter) : x.s?.toLowerCase().replace(/ /g, "") === filter);
+  const searchMatch = (x) => {
+    if (!q) return true;
+    const haystack = Object.values(x).filter((v) => v !== null && v !== undefined).join(" ").toLocaleLowerCase();
+    return haystack.includes(q) || haystack.replace(/[\s()+-]/g, "").includes(q.replace(/[\s()+-]/g, ""));
+  };
+
+  let list = data
+    .map((x, i) => [x, i])
+    .filter(([x]) => matches(x) && searchMatch(x));
+  if (name === "riders") {
+    const parseJoined = (value) => new Date(value).getTime() || 0;
+    list = [...list].sort((a, b) => sortOn
+      ? parseJoined(a[0].j) - parseJoined(b[0].j)
+      : parseJoined(b[0].j) - parseJoined(a[0].j));
+  } else if (sortOn) {
+    list = cfg.sortFn ? [...list].sort((a, b) => cfg.sortFn(a[0], b[0])) : [...list].reverse();
+  }
+
+  const ps = cfg.ps || 4;
+  const pages = Math.max(1, Math.ceil(list.length / ps));
+  const cur = Math.min(pgNum, pages);
+  const start = (cur - 1) * ps;
+  const shown = list.slice(start, start + ps);
+
+  const today = () => new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  const makeDefaults = () => {
+    if (name === "riders") return { n: "", e: "", p: "", location: "", u: "", id: "Pending", r: 0, j: today(), s: "Active" };
+    if (name === "drivers") return { n: "", l: "", e: "", p: "", location: "", v: "", pl: "", seats: "", d: "Missing documents", rt: "—", r: 0, s: "Pending" };
+    if (name === "admin") return { n: "", e: "", role: "Support", w: "Just now", s: "Active" };
+    if (name === "routes") return { n: "", km: "—", r: 0, d: 0, s: "Inactive" };
+    return {};
+  };
+  const run = (i, action) => {
+    const item = data[i];
+    if (action === "View") {
+      if (name === "riders" || name === "drivers") {
+        const details = {
+          Name: item.n || "—",
+          Email: item.e || "—",
+          ID: item.studentId || item.l || item.id || "—",
+          "Phone Number": item.p || "—",
+          University: item.u || "—",
+          Rides: item.r ?? "—",
+          Status: item.s || "—",
+          Joined: item.j || "—",
+        };
+        return setModal({ type: "view", title: `${t("Details")} · ${item.n || ""}`, values: details });
+      }
+      return setModal({ type: "view", title: `${t("Details")} · ${item?.n || item?.id || ""}`, values: Object.fromEntries(Object.entries(item).map(([key, value]) => [key === "p" && name === "complaints" ? "Priority" : DETAIL_LABELS[key] || key, value])) });
+    }
+    if (action === "Edit") return setModal({ type: "form", mode: "edit", index: i, values: { ...item } });
+    if (action === "Assign") return setModal({ type: "assign", index: i, values: { driver: "" } });
+    if (["Ban", "Remove", "Cancel", "Reject"].includes(action)) return setModal({ type: "confirm", index: i, action, values: item });
+    const next = cfg.act(data, i, action);
+    if (next !== data) setData(next);
+  };
+  const add = () => setModal({ type: "form", mode: "add", values: makeDefaults() });
+  const saveModal = () => {
+    if (!modal) return;
+    if (modal.type === "form") {
+      const values = { ...modal.values };
+      if (modal.mode === "add") {
+        if (name === "riders" || name === "drivers" || name === "admin") {
+          const first = String(values.n || "user").trim().split(/\s+/)[0].toLowerCase();
+          if (!values.e && name !== "drivers") values.e = `${first}@${name === "admin" ? "fesekty.com" : "mail.com"}`;
+        }
+        setData((current) => [...current, values]);
+      } else setData((current) => current.map((item, index) => index === modal.index ? { ...item, ...values } : item));
+    } else if (modal.type === "assign") {
+      if (!modal.values.driver.trim()) return;
+      setData((current) => current.map((item, index) => index === modal.index ? { ...item, d: modal.values.driver.trim(), s: "Accepted" } : item));
+    } else if (modal.type === "confirm") {
+      const { index, action } = modal;
+      if (action === "Ban") setData((current) => current.map((x, k) => k === index ? { ...x, s: "Banned" } : x));
+      else if (action === "Cancel") setData((current) => current.map((x, k) => k === index ? { ...x, s: "Cancelled" } : x));
+      else if (action === "Reject" && (name === "applications" || name === "requests")) setData((current) => cfg.act(current, index, action));
+      else if (action === "Reject" || action === "Remove") setData((current) => current.filter((_, k) => k !== index));
+      else { const next = cfg.act(data, index, action); if (next !== data) setData(next); }
+    }
+    setModal(null);
+  };
+  const markAll = () => setData(cfg.markAll(data));
+  const pageStats = name === "admin" ? [
+    { label: "Total Admins", value: String(data.length), sub: "Admin accounts" },
+    { label: "Active Now", value: String(data.filter((x) => x.s === "Active").length), sub: "Online" },
+  ] : name === "applications" ? [
+    { label: "Total Applications", value: String(data.length), sub: "Driver requests" },
+    { label: "Pending Review", value: String(data.filter((x) => x.status === "Pending").length), sub: "Awaiting admin decision", amber: true },
+    { label: "Access Granted", value: String(data.filter((x) => x.status === "Approved").length), sub: "Approved applications" },
+  ] : cfg.stats;
+
+  const exportCsv = () => {
+    const rows = list.map(([x]) => x);
+    if (!rows.length) return;
+    const csv = [Object.keys(rows[0]).join(",")]
+      .concat(rows.map((o) => Object.values(o).map((v) => `"${v}"`).join(",")))
+      .join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = `${name}.csv`;
+    a.click();
+  };
+
+  const pick = (f) => {
+    setFilter(f);
+    setPgNum(1);
+  };
+
+  const askFilter = () => {
+    setModal({ type: "filter", values: { query } });
+  };
+
+  const headerButton = cfg.addLabel ? (
+    <button className="bt" onClick={add}>
+      {t(cfg.addLabel)}
+    </button>
+  ) : cfg.markAll ? (
+    <button className="bt" onClick={markAll}>
+      {t("Mark all as read")}
+    </button>
+  ) : cfg.exportInHeader ? (
+    <button className="bt" onClick={exportCsv}>
+      {t("Export CSV")}
+    </button>
+  ) : null;
+
+  const empty =
+    cfg.layout === "table" ? (
+      <tr>
+        <td colSpan={9} className="sm">
+          {t("No results found.")}
+        </td>
+      </tr>
+    ) : (
+      <div className="sm" style={{ padding: 16 }}>
+        {t("No results found.")}
+      </div>
+    );
+
+  const rows = shown.length
+    ? shown.map(([x, i]) => <Fragment key={i}>{cfg.row(x, i, run)}</Fragment>)
+    : empty;
+
+  const pagination = (
+    <div className="pn">
+      <span>
+        {list.length ? `${t("Showing")} ${start + 1}–${start + shown.length} ${t("of")} ${list.length}` : `${t("Showing")} 0 ${t("of")} 0`}
+      </span>
+      <span>
+        <span className="pgb" onClick={() => setPgNum(Math.max(1, cur - 1))}>
+          ‹ {t("Prev")}
+        </span>{" "}
+        {Array.from({ length: pages }, (_, k) => (
+          <Fragment key={k}>
+            <span className={`pgb ${k + 1 === cur ? "cur" : ""}`} onClick={() => setPgNum(k + 1)}>
+              {k + 1}
+            </span>{" "}
+          </Fragment>
+        ))}
+        <span className="pgb" onClick={() => setPgNum(Math.min(pages, cur + 1))}>
+          {t("Next")} ›
+        </span>
+      </span>
+    </div>
+  );
+
+  return (
+    <>
+      <Topbar
+        placeholder={cfg.placeholder}
+        value={query}
+        onChange={(v) => {
+          setQuery(v);
+          setPgNum(1);
+        }}
+      />
+
+      <div className="tb">
+        <div>
+          <h1>{t(cfg.title)}</h1>
+          <div className="sx">{t(cfg.sub)}</div>
+        </div>
+        {headerButton}
+      </div>
+
+      {pageStats && (
+        <div className="gr" style={{ gridTemplateColumns: `repeat(${pageStats.length},1fr)` }}>
+          {pageStats.map((s) => (
+            <Stat key={s.label} {...s} />
+          ))}
+        </div>
+      )}
+
+      {cfg.extra}
+
+      {(cfg.filters || cfg.sortText || cfg.exportBtn || cfg.filterBtn) && (
+        <div className="tb">
+          <div>
+            {cfg.filters?.map((f) => (
+              <span key={f.f} className={`pl ${filter === f.f ? "on" : ""}`} onClick={() => pick(f.f)}>
+                {t(f.label)}
+              </span>
+            ))}
+          </div>
+          <div>
+            {cfg.sortText && (
+              <span className="ac" onClick={() => setSortOn((s) => !s)}>
+                {t(sortOn ? cfg.sortLabel || "Sort: Oldest" : cfg.sortText)}
+              </span>
+            )}
+            {cfg.filterBtn && (
+              <span className="ac" onClick={askFilter}>
+                {t("Filter")}
+              </span>
+            )}
+            {cfg.exportBtn && (
+              <span className="ac f" onClick={exportCsv}>
+                {t("Export CSV")}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {cfg.layout === "table" && (
+        <div className="cd" style={{ padding: 6 }}>
+          <table>
+            <thead>
+              <tr>
+                {cfg.headers.map((h) => (
+                  <th key={h}>{t(h)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>{rows}</tbody>
+          </table>
+          {pagination}
+        </div>
+      )}
+
+      {cfg.layout === "cards" && (
+        <>
+          <div className="rg">{rows}</div>
+          {pagination}
+        </>
+      )}
+
+      {cfg.layout === "list" && (
+        <div className="cd" style={{ padding: 6 }}>
+          <div>{rows}</div>
+          {pagination}
+        </div>
+      )}
+      {modal && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setModal(null)}>
+          <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="data-modal-title">
+            <div className="modal-head">
+              <div><h2 id="data-modal-title">{modal.title || (modal.type === "confirm" ? t("Confirm") : modal.type === "assign" ? t("Assign") : modal.mode === "edit" ? t("Edit") : t(cfg.addLabel || "Details"))}</h2><p>{modal.type === "confirm" ? `${t(modal.action)} · ${modal.values?.n || modal.values?.id || ""}` : modal.type === "view" ? t("Details") : "FE SEKTY"}</p></div>
+              <button className="modal-close" onClick={() => setModal(null)} aria-label="Close">×</button>
+            </div>
+            {modal.type === "view" && <div className="modal-details">{Object.entries(modal.values || {}).map(([key, value]) => <div className="modal-detail" key={key}><span>{t(key)}</span><strong>{t(String(value ?? "—"))}</strong></div>)}</div>}
+            {modal.type === "form" && <div className="modal-form">{Object.entries(modal.values).map(([key, value]) => <label className="modal-field" key={key}><span>{t(({n:"Name",e:"Email",p:"Phone Number",u:"University",location:"Location",id:"Student ID",r:"Rides",j:"Joined",s:"Status",l:"License Number",v:"Vehicle",pl:"Plate Number",seats:"Seats",d:"Documents",rt:"Rating",km:"Distance",role:"Role",w:"Last Active",e:"Email",p:"Phone Number",u:"University",a:"Against",sub:"Subject",t:"Time",st:"Rating",c:"Comment",read:"Read",license:"License Number",vehicle:"Vehicle",plate:"Plate Number"})[key] || key)}</span><input type={typeof value === "number" ? "number" : key === "e" ? "email" : "text"} value={value ?? ""} onChange={(e) => setModal((current) => ({ ...current, values: { ...current.values, [key]: typeof value === "number" ? Number(e.target.value) : e.target.value } }))} /></label>)}</div>}
+            {modal.type === "assign" && <div className="modal-form"><label className="modal-field"><span>{t("Driver")}</span><input autoFocus value={modal.values.driver} onChange={(e) => setModal((current) => ({ ...current, values: { driver: e.target.value } }))} placeholder={t("Enter driver name")}/></label></div>}
+            {modal.type === "filter" && <div className="modal-form"><label className="modal-field"><span>{t("Filter")}</span><input autoFocus value={modal.values.query} onChange={(e) => setModal((current) => ({ ...current, values: { query: e.target.value } }))}/></label></div>}
+            {modal.type === "confirm" && <p className="modal-message"><span aria-hidden="true">⚠</span><strong>{t("Are you sure?")}</strong></p>}
+            <div className="modal-actions">{!(modal.type === "view" && ["applications", "requests"].includes(name)) && <button className="ac" onClick={() => setModal(null)}>{t("Cancel")}</button>}{modal.type !== "view" && <button className="bt" onClick={() => { if (modal.type === "filter") { setQuery(modal.values.query); setPgNum(1); setModal(null); } else saveModal(); }}>{modal.type === "confirm" ? t("Confirm") : t("Save")}</button>}</div>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}

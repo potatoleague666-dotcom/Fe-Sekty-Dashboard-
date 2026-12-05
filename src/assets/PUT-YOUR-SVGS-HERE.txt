@@ -1,0 +1,3 @@
+Copy these 4 files here (same names):
+logo.svg  wheel.svg  leftcar.svg  rightcar.svg
+(if they are .png, change the 4 imports in components/AuthLayout.jsx)

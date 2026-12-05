@@ -1,0 +1,1216 @@
+openapi: 3.0.3
+info:
+  title: FE SEKTY Admin API
+  version: 1.0.0
+  description: |
+    Contract for the FE SEKTY admin dashboard (ride-sharing platform).
+    Derived from the screens in `src/dashboard`. All endpoints except
+    `/auth/login` require a Bearer JWT. Lists are paginated with `page`/`pageSize`
+    and support `q` (free-text search), `status` and `sort`.
+    Dates are ISO 8601 (UTC); the UI formats them for display.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Local
+security:
+  - bearerAuth: []
+tags:
+  - { name: Auth }
+  - { name: Dashboard }
+  - { name: Riders }
+  - { name: Drivers }
+  - { name: RoleApplications }
+  - { name: Requests }
+  - { name: Complaints }
+  - { name: Rides }
+  - { name: Routes }
+  - { name: Notifications }
+  - { name: Reviews }
+  - { name: Admins }
+  - { name: Audit }
+  - { name: Reports }
+  - { name: Settings }
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Admin login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/microsoft:
+    get:
+      tags: [Auth]
+      summary: Redirect university member to Microsoft Entra ID sign-in
+      security: []
+      responses:
+        '302': { description: Redirect to Microsoft authorization endpoint }
+  /auth/microsoft/callback:
+    get:
+      tags: [Auth]
+      summary: Validate Microsoft OIDC response and issue app session
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema: { type: string }
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '302': { description: Redirect to the university member app after issuing the session }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Invalidate the current token
+      responses:
+        '204': { description: Logged out }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admin' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      summary: Change own password (min 6 chars)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 6 }
+      responses:
+        '204': { description: Changed }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /dashboard/summary:
+    get:
+      tags: [Dashboard]
+      summary: Home screen KPIs, attention items, top routes/drivers, recent activity
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardSummary' }
+  /dashboard/rides-overview:
+    get:
+      tags: [Dashboard]
+      summary: Rides chart series
+      parameters:
+        - name: range
+          in: query
+          required: true
+          schema: { type: string, enum: [week, month, year] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChartSeries' }
+
+  /role-applications:
+    post:
+      tags: [RoleApplications]
+      summary: Submit a request to join as a Rider or Driver
+      description: Requires a validated university Microsoft session. The server derives the member identity from that session and must not trust a client-supplied email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestedRole, phone]
+              properties:
+                requestedRole: { type: string, enum: [rider, driver] }
+                phone: { type: string }
+                driverDetails:
+                  type: object
+                  properties:
+                    licenseNumber: { type: string }
+                    vehicle: { type: string }
+                    plate: { type: string }
+                    seats: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Application submitted and awaiting admin review
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleApplication' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: An active or pending application already exists }
+    get:
+      tags: [RoleApplications]
+      summary: List applications to join as a Rider or Driver
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, approved, rejected] }
+        - name: role
+          in: query
+          schema: { type: string, enum: [rider, driver] }
+      responses:
+        '200':
+          description: Applications
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/RoleApplication' }
+  /role-applications/{id}/approve:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [RoleApplications]
+      summary: Approve application and grant exactly the requested role
+      description: Atomically creates or activates the matching Rider or Driver account and grants its role. A pending/rejected application cannot authenticate with that role.
+      responses:
+        '200':
+          description: Approved application with granted access
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleApplication' }
+        '409': { description: Application is not pending or already processed }
+  /role-applications/{id}/reject:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [RoleApplications]
+      summary: Reject application without granting access
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        '200':
+          description: Rejected application
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleApplication' }
+
+  /riders:
+    get:
+      tags: [Riders]
+      summary: List riders
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, banned, pending_verification] }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [newest, most_rides], default: newest }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Rider' }
+                      stats: { $ref: '#/components/schemas/RiderStats' }
+  /riders/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [Riders]
+      summary: Rider details
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rider' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /riders/{id}/ban:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Riders]
+      summary: Ban rider
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BanRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rider' }
+  /riders/{id}/activate:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Riders]
+      summary: Re-activate a banned rider
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rider' }
+
+  /drivers:
+    get:
+      tags: [Drivers]
+      summary: List drivers
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [online, offline, banned] }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [rating, most_rides], default: rating }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Driver' }
+                      stats: { $ref: '#/components/schemas/DriverStats' }
+  /drivers/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [Drivers]
+      summary: Driver details
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /drivers/{id}/ban:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Drivers]
+      summary: Ban driver
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BanRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+  /drivers/{id}/activate:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Drivers]
+      summary: Re-activate a banned driver (becomes offline)
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+
+  /requests:
+    get:
+      tags: [Requests]
+      summary: List ride requests
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, accepted, rejected] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/RideRequest' }
+                      stats: { $ref: '#/components/schemas/RequestStats' }
+  /requests/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [Requests]
+      summary: Request details
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RideRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /requests/{id}/assign:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Requests]
+      summary: Assign a driver (request becomes accepted)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [driverId]
+              properties:
+                driverId: { type: string }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RideRequest' }
+
+  /complaints:
+    get:
+      tags: [Complaints]
+      summary: List complaints
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, in_review, resolved] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Complaint' }
+                      stats: { $ref: '#/components/schemas/ComplaintStats' }
+  /complaints/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [Complaints]
+      summary: Complaint details
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Complaint' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /complaints/{id}/resolve:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Complaints]
+      summary: Mark resolved
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Complaint' }
+
+  /rides:
+    get:
+      tags: [Rides]
+      summary: List rides
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [in_progress, completed, cancelled] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Ride' }
+                      stats: { $ref: '#/components/schemas/RideStats' }
+  /rides/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [Rides]
+      summary: Ride details
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ride' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /rides/{id}/cancel:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Rides]
+      summary: Cancel an in-progress ride
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ride' }
+        '409':
+          description: Ride is not in progress
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /routes:
+    get:
+      tags: [Routes]
+      summary: List routes
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, inactive] }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [most_rides] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Route' }
+                      stats: { $ref: '#/components/schemas/RouteStats' }
+    post:
+      tags: [Routes]
+      summary: Create route (starts inactive)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RouteWrite' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Route' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /routes/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [Routes]
+      summary: Route details
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Route' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Routes]
+      summary: Edit route
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RouteWrite' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Route' }
+  /routes/{id}/activate:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Routes]
+      summary: Activate route
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Route' }
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List notifications
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - name: filter
+          in: query
+          description: '`unread` or a notification category'
+          schema: { type: string, enum: [unread, drivers, rides, complaints, reviews] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Notification' }
+                      unreadCount: { type: integer }
+  /notifications/{id}/read:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Notifications]
+      summary: Mark one notification read
+      responses:
+        '204': { description: Marked }
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all notifications read
+      responses:
+        '204': { description: Marked }
+
+  /reviews:
+    get:
+      tags: [Reviews]
+      summary: List reviews with rating summary
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - name: rating
+          in: query
+          description: Exact stars (3-5); `2` means 2 and below
+          schema: { type: integer, minimum: 1, maximum: 5 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Review' }
+                      summary: { $ref: '#/components/schemas/ReviewSummary' }
+  /reviews/{id}/flag:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Reviews]
+      summary: Toggle flag on a review
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+
+  /admins:
+    get:
+      tags: [Admins]
+      summary: List admin accounts
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Admin' }
+                      stats: { $ref: '#/components/schemas/AdminStats' }
+    post:
+      tags: [Admins]
+      summary: Create admin (Super Admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminWrite' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admin' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admins/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [Admins]
+      summary: Edit admin (Super Admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminWrite' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admin' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Admins]
+      summary: Remove admin (Super Admins cannot be removed)
+      responses:
+        '204': { description: Removed }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /audit-log:
+    get:
+      tags: [Audit]
+      summary: List admin actions
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - name: category
+          in: query
+          schema: { type: string, enum: [logins, approvals, changes, deletions] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/AuditEntry' }
+
+  /reports/overview:
+    get:
+      tags: [Reports]
+      summary: Reports screen KPIs, rides chart and top drivers
+      parameters:
+        - name: range
+          in: query
+          schema: { type: string, enum: [week, month], default: week }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportsOverview' }
+
+  /settings:
+    get:
+      tags: [Settings]
+      summary: Current admin's profile and preferences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Settings' }
+    put:
+      tags: [Settings]
+      summary: Save profile and preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Settings' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Settings' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /settings/photo:
+    put:
+      tags: [Settings]
+      summary: Upload profile photo
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  photoUrl: { type: string, format: uri }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Q:
+      name: q
+      in: query
+      description: Free-text search across the item's visible fields
+      schema: { type: string }
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Not allowed for this role
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, example: validation_failed }
+        message: { type: string }
+        fields:
+          type: object
+          additionalProperties: { type: string }
+
+    PageMeta:
+      type: object
+      required: [page, pageSize, total]
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+
+    Stat:
+      type: object
+      properties:
+        value: { type: number }
+        changePct: { type: number, description: Change vs previous period }
+
+    ChartSeries:
+      type: object
+      properties:
+        labels: { type: array, items: { type: string } }
+        values: { type: array, items: { type: number } }
+
+    # ---- Auth -------------------------------------------------------------
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 4 }
+    LoginResponse:
+      type: object
+      properties:
+        token: { type: string }
+        expiresAt: { type: string, format: date-time }
+        admin: { $ref: '#/components/schemas/Admin' }
+
+    # ---- People -----------------------------------------------------------
+    RoleApplication:
+      type: object
+      required: [id, name, email, university, requestedRole, status]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email, description: Verified university Microsoft account email }
+        phone: { type: string }
+        university: { type: string }
+        requestedRole: { type: string, enum: [rider, driver] }
+        status: { type: string, enum: [pending, approved, rejected] }
+        accessGranted: { type: boolean, default: false }
+        submittedAt: { type: string, format: date-time }
+        decisionAt: { type: string, format: date-time, nullable: true }
+        decisionReason: { type: string, nullable: true }
+        driverDetails:
+          type: object
+          nullable: true
+          properties:
+            licenseNumber: { type: string }
+            vehicle: { type: string }
+            plate: { type: string }
+            seats: { type: integer }
+
+    Rider:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        university: { type: string }
+        studentIdStatus: { type: string, enum: [verified, pending] }
+        ridesCount: { type: integer }
+        joinedAt: { type: string, format: date-time }
+        status: { type: string, enum: [active, banned] }
+        banReason: { type: string, nullable: true }
+    RiderStats:
+      type: object
+      properties:
+        total: { $ref: '#/components/schemas/Stat' }
+        activeToday: { $ref: '#/components/schemas/Stat' }
+        banned: { type: integer }
+        pendingVerification: { type: integer }
+
+    Driver:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        licenseNumber: { type: string, nullable: true }
+        phone: { type: string }
+        vehicle: { type: string, nullable: true, example: Toyota Corolla 2019 }
+        plate: { type: string, nullable: true }
+        seats: { type: integer, nullable: true }
+        documents:
+          type: object
+          properties:
+            complete: { type: boolean }
+            missing: { type: array, items: { type: string }, example: [car license] }
+        rating: { type: number, nullable: true }
+        ridesCount: { type: integer }
+        status: { type: string, enum: [online, offline, banned] }
+        banReason: { type: string, nullable: true }
+    DriverStats:
+      type: object
+      properties:
+        total: { $ref: '#/components/schemas/Stat' }
+        onlineNow: { type: integer }
+        pendingApproval: { type: integer }
+    BanRequest:
+      type: object
+      properties:
+        reason: { type: string }
+
+    # ---- Operations -------------------------------------------------------
+    RideRequest:
+      type: object
+      properties:
+        id: { type: string, example: '4591' }
+        rider: { $ref: '#/components/schemas/PersonRef' }
+        route: { type: string, example: Nasr City → Downtown }
+        driver: { allOf: [ { $ref: '#/components/schemas/PersonRef' } ], nullable: true }
+        requestedAt: { type: string, format: date-time }
+        status: { type: string, enum: [pending, accepted, rejected] }
+    RequestStats:
+      type: object
+      properties:
+        total: { $ref: '#/components/schemas/Stat' }
+        pending: { type: integer }
+        accepted: { type: integer }
+        rejected: { type: integer }
+
+    Complaint:
+      type: object
+      properties:
+        id: { type: string, example: C-212 }
+        from: { $ref: '#/components/schemas/PersonRef' }
+        fromRole: { type: string, enum: [rider, driver] }
+        against: { $ref: '#/components/schemas/PersonRef' }
+        subject: { type: string }
+        priority: { type: string, enum: [high, medium, low] }
+        status: { type: string, enum: [open, in_review, resolved] }
+        createdAt: { type: string, format: date-time }
+    ComplaintStats:
+      type: object
+      properties:
+        open: { type: integer }
+        inReview: { type: integer }
+        resolved: { $ref: '#/components/schemas/Stat' }
+
+    Ride:
+      type: object
+      properties:
+        id: { type: string, example: '4587' }
+        rider: { $ref: '#/components/schemas/PersonRef' }
+        driver: { $ref: '#/components/schemas/PersonRef' }
+        route: { type: string }
+        startedAt: { type: string, format: date-time }
+        status: { type: string, enum: [in_progress, completed, cancelled] }
+    RideStats:
+      type: object
+      properties:
+        total: { $ref: '#/components/schemas/Stat' }
+        inProgress: { type: integer }
+        completed: { type: integer }
+        cancelled: { type: integer }
+
+    Route:
+      type: object
+      properties:
+        id: { type: string, example: R-01 }
+        name: { type: string, example: Cairo University → Downtown }
+        distanceKm: { type: number }
+        ridesCount: { type: integer }
+        driversCount: { type: integer }
+        status: { type: string, enum: [active, inactive] }
+    RouteWrite:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        distanceKm: { type: number }
+    RouteStats:
+      type: object
+      properties:
+        total: { $ref: '#/components/schemas/Stat' }
+        active: { type: integer }
+        inactive: { type: integer }
+
+    PersonRef:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email, nullable: true }
+
+    # ---- Feedback ---------------------------------------------------------
+    Notification:
+      type: object
+      properties:
+        id: { type: string }
+        category: { type: string, enum: [drivers, rides, complaints, reviews] }
+        icon: { type: string, description: UI icon key, example: drivers }
+        title: { type: string }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+        read: { type: boolean }
+    Review:
+      type: object
+      properties:
+        id: { type: string }
+        rider: { $ref: '#/components/schemas/PersonRef' }
+        driver: { $ref: '#/components/schemas/PersonRef' }
+        stars: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string }
+        createdAt: { type: string, format: date-time }
+        flagged: { type: boolean }
+    ReviewSummary:
+      type: object
+      properties:
+        average: { type: number }
+        total: { type: integer }
+        distribution:
+          type: object
+          description: Percentage per star
+          additionalProperties: { type: number }
+          example: { '5': 70, '4': 18, '3': 7, '2': 3, '1': 2 }
+
+    # ---- Admin ------------------------------------------------------------
+    Admin:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [super_admin, manager, support] }
+        lastActiveAt: { type: string, format: date-time }
+        status: { type: string, enum: [active, inactive] }
+    AdminWrite:
+      type: object
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [super_admin, manager, support], default: support }
+    AdminStats:
+      type: object
+      properties:
+        total: { type: integer }
+        superAdmins: { type: integer }
+        activeNow: { type: integer }
+    AuditEntry:
+      type: object
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        admin: { $ref: '#/components/schemas/PersonRef' }
+        action: { type: string, example: Approved driver }
+        target: { type: string, nullable: true }
+        ip: { type: string }
+        category: { type: string, enum: [logins, approvals, changes, deletions] }
+        severity: { type: string, enum: [normal, warning, danger] }
+
+    # ---- Dashboard / Reports / Settings -----------------------------------
+    DashboardSummary:
+      type: object
+      properties:
+        totalUsers: { $ref: '#/components/schemas/Stat' }
+        activeDrivers: { $ref: '#/components/schemas/Stat' }
+        ridesThisMonth: { $ref: '#/components/schemas/Stat' }
+        activeRoutes: { $ref: '#/components/schemas/Stat' }
+        pendingApprovals: { type: integer }
+        needsAttention:
+          type: object
+          properties:
+            driversAwaitingApproval: { type: integer }
+            openComplaints: { type: integer }
+            pendingRequests: { type: integer }
+            bannedRiders: { type: integer }
+        topRoutes:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              ridesCount: { type: integer }
+        topDrivers:
+          type: array
+          items: { $ref: '#/components/schemas/TopDriver' }
+        recentActivity:
+          type: array
+          items:
+            type: object
+            properties:
+              text: { type: string }
+              at: { type: string, format: date-time }
+              link: { type: string, example: /rides }
+    TopDriver:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        licenseNumber: { type: string }
+        ridesCount: { type: integer }
+        rating: { type: number }
+    ReportsOverview:
+      type: object
+      properties:
+        totalRides: { $ref: '#/components/schemas/Stat' }
+        completionRatePct: { $ref: '#/components/schemas/Stat' }
+        averageRating:
+          type: object
+          properties:
+            value: { type: number }
+            reviewsCount: { type: integer }
+        ridesChart: { $ref: '#/components/schemas/ChartSeries' }
+        topDrivers:
+          type: array
+          items: { $ref: '#/components/schemas/TopDriver' }
+    Settings:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        photoUrl: { type: string, format: uri, nullable: true }
+        emailNotif: { type: boolean }
+        driverAlerts: { type: boolean }
+        complaintAlerts: { type: boolean }
+        weeklyReport: { type: boolean }
+        language: { type: string, enum: [English, العربية] }
+        twoFactor: { type: boolean }
