@@ -22,27 +22,46 @@ export default function Topbar({ placeholder = "Search…", value, onChange, hid
   const [profileMessage, setProfileMessage] = useState("");
   const [profile, setProfile] = useState({ name: "", email: "", phone: "", photo: "" });
   const [presence, setPresence] = useState("Active");
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    api.settings.get().then((response) => {
-      if (!alive) return;
-      const data = response?.data ?? response ?? {};
-      setProfile({
-        name: data.fullName || "",
-        email: data.email || "",
-        phone: data.phone || "",
-        photo: assetUrl(data.photoUrl),
+    Promise.all([api.settings.get(), api.notifications.list()])
+      .then(([settingsResponse, notificationsResponse]) => {
+        if (!alive) return;
+        const settings = settingsResponse?.data ?? settingsResponse ?? {};
+        const notifications = notificationsResponse?.data ?? notificationsResponse ?? [];
+        setProfile({
+          name: settings.fullName || "",
+          email: settings.email || "",
+          phone: settings.phone || "",
+          photo: assetUrl(settings.photoUrl),
+        });
+        setPresence(settings.presence === "Offline" ? "Offline" : "Active");
+        setUnreadCount(Array.isArray(notifications) ? notifications.filter((item) => !item.read).length : 0);
+      })
+      .catch(() => {
+        if (alive) setProfileError(t("Could not load administrator profile."));
       });
-    }).catch(() => {
-      if (alive) setProfileError(t("Could not load administrator profile."));
-    });
     return () => { alive = false; };
   }, [t]);
 
   const submitSearch = (event) => {
     event.preventDefault();
     if (search.trim()) navigate(p("/riders?q=" + encodeURIComponent(search.trim())));
+  };
+
+  const togglePresence = async () => {
+    const next = presence === "Active" ? "Offline" : "Active";
+    try {
+      await api.settings.save({ presence: next });
+      setPresence(next);
+      setMenuOpen(false);
+    } catch (error) {
+      setProfileError(error?.message || t("Could not update your presence."));
+      setProfileOpen(true);
+      setMenuOpen(false);
+    }
   };
 
   const confirmLogout = async () => {
@@ -108,8 +127,9 @@ export default function Topbar({ placeholder = "Search…", value, onChange, hid
         </form>
       ))}
       <div className="topbar-actions">
-        <Link className="icon-action notification-action" to={p("/notifications")} aria-label={t("Notifications")} title={t("Notifications")}>
+        <Link className="icon-action notification-action" to={p("/notifications")} aria-label={unreadCount > 0 ? t("Notifications") + " · " + unreadCount + " unread" : t("Notifications")} title={t("Notifications")}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+          {unreadCount > 0 && <span className="notification-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
         </Link>
         <div className="profile-menu-wrap">
           <button className="profile-trigger" onClick={() => setMenuOpen((v) => !v)} aria-label={t("Admin menu")} aria-expanded={menuOpen}>
@@ -117,7 +137,7 @@ export default function Topbar({ placeholder = "Search…", value, onChange, hid
             <span className={`presence-label ${presence === "Active" ? "is-active" : "is-offline"}`}><i />{t(presence)}</span>
           </button>
           {menuOpen && <div className="profile-dropdown">
-            <button type="button" onClick={() => { setPresence((v) => v === "Active" ? "Offline" : "Active"); setMenuOpen(false); }}>{t("Toggle presence")}</button>
+            <button type="button" onClick={togglePresence}>{t("Set as")} {t(presence === "Active" ? "Offline" : "Active")}</button>
             <button type="button" onClick={() => { setMenuOpen(false); setProfileError(""); setProfileMessage(""); setProfileOpen(true); }}>{t("Edit Profile")}</button>
             <button type="button" onClick={() => { setMenuOpen(false); setLogoutOpen(true); }}>{t("Log Out")}</button>
           </div>}
