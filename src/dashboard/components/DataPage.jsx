@@ -28,7 +28,7 @@ export default function DataPage({ name }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const loadData = async () => {
-    const loaders = { riders: () => api.riders.list(), drivers: () => api.drivers.list(), applications: () => api.applications.list(), requests: () => api.requests.list(), complaints: () => api.complaints.list(), rides: () => api.rides.list(), routes: () => api.routes.list(), notifications: () => api.notifications.list(), reviews: () => api.reviews.list(), admin: () => api.admins.list(), audit: () => api.audit.list() };
+    const loaders = { riders: () => api.riders.list(), drivers: () => api.drivers.list(), applications: () => api.applications.list(), requests: () => api.requests.list(), complaints: () => api.complaints.list(), rides: () => api.rides.list(), routes: () => api.routes.list(), notifications: () => api.notifications.list(), reviews: () => api.reviews.list(), admin: () => api.admins.list(), audit: () => api.audit.list(), emergencies: () => api.emergencies.list() };
     const loader = loaders[name];
     if (!loader) { setData([]); setLoading(false); return; }
     setLoading(true); setLoadError("");
@@ -79,8 +79,8 @@ export default function DataPage({ name }) {
   const makeDefaults = () => {
     if (name === "riders") return { n: "", e: "", p: "", location: "", u: "", id: "Pending", r: 0, j: today(), s: "Active" };
     if (name === "drivers") return { n: "", l: "", e: "", p: "", location: "", v: "", pl: "", seats: "", d: "Missing documents", rt: "—", r: 0, s: "Pending" };
-    if (name === "admin") return { n: "", e: "", role: "Support", w: "Just now", s: "Active" };
-    if (name === "routes") return { n: "", km: "—", r: 0, d: 0, s: "Inactive" };
+    if (name === "admin") return { n: "", e: "", password: "", role: "Admin", w: "Just now", s: "Active" };
+    if (name === "routes") return { n: "", origin: "", destination: "", distanceKm: 0, km: "—", r: 0, d: 0, s: "Active" };
     return {};
   };
   const run = async (i, action) => {
@@ -102,6 +102,8 @@ export default function DataPage({ name }) {
       else if (name === "requests" && action === "Approve") await api.requests.approve(item.requestId || id);
       else if (name === "complaints" && action === "Resolve") await api.complaints.resolve(item.complaintId || id);
       else if (name === "drivers" && action === "Activate") await api.drivers.activate(item.userId || id);
+      else if (name === "riders" && action === "Verify") await api.riders.verifyStudent(item.userId || id);
+      else if (name === "routes" && action === "Activate") await api.routes.activate(id);
       else if (name === "riders" && action === "Activate") await api.riders.activate(item.userId || id);
       else if (name === "reviews" && action === "Flag") await api.reviews.toggleFlag(id);
       else if (name === "notifications" && action === "read") await api.notifications.markRead(id);
@@ -116,12 +118,12 @@ export default function DataPage({ name }) {
       if (modal.type === "form") {
         const values = { ...modal.values };
         if (name === "routes") {
-          const payload = { name: values.n, origin: values.origin || values.n, destination: values.destination || values.n, distanceKm: Number(values.distanceKm || String(values.km || "0").replace(/[^0-9.]/g, "")), stops: values.stops || [] };
+          const payload = { name: values.n, origin: values.origin, destination: values.destination, distanceKm: Number(values.distanceKm || 0) };
           if (modal.mode === "add") await api.routes.create(payload); else await api.routes.update(values.id, payload);
         } else if (name === "admin" && modal.mode === "add") {
-          await api.admins.create({ name: values.n, email: values.e, password: values.password, role: values.role });
+          await api.admins.create({ fullName: values.n, email: values.e, password: values.password });
         } else if (name === "admin" && modal.mode === "edit") {
-          await api.admins.update(values.id, { name: values.n, email: values.e, role: values.role, isActive: values.s === "Active" });
+          await api.admins.update(values.id, { fullName: values.n, isActive: values.s === "Active" });
         }
         await loadData();
       } else if (modal.type === "assign") {
@@ -136,6 +138,7 @@ export default function DataPage({ name }) {
         else if (action === "Reject" && name === "applications") await api.applications.reject(item.id, "Application rejected by administrator");
         else if (action === "Reject" && name === "requests") await api.requests.reject(item.requestId || item.id, "Request rejected by administrator");
         else if (action === "Remove" && name === "admin") await api.admins.remove(item.id);
+        else if (action === "Resolve" && name === "emergencies") await api.emergencies.resolve(item.id, "Reviewed by administrator");
         await loadData();
       }
       setModal(null);
