@@ -21,7 +21,6 @@ export default function Topbar({ placeholder = "Search…", value, onChange, hid
   const [profileError, setProfileError] = useState("");
   const [profileMessage, setProfileMessage] = useState("");
   const [profile, setProfile] = useState({ name: "", email: "", phone: "", photo: "" });
-  const [presence, setPresence] = useState("Active");
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -37,7 +36,6 @@ export default function Topbar({ placeholder = "Search…", value, onChange, hid
           phone: settings.phone || "",
           photo: assetUrl(settings.photoUrl),
         });
-        setPresence(settings.presence === "Offline" ? "Offline" : "Active");
         setUnreadCount(Array.isArray(notifications) ? notifications.filter((item) => !item.read).length : 0);
       })
       .catch(() => {
@@ -49,19 +47,6 @@ export default function Topbar({ placeholder = "Search…", value, onChange, hid
   const submitSearch = (event) => {
     event.preventDefault();
     if (search.trim()) navigate(p("/riders?q=" + encodeURIComponent(search.trim())));
-  };
-
-  const togglePresence = async () => {
-    const next = presence === "Active" ? "Offline" : "Active";
-    try {
-      await api.settings.save({ presence: next });
-      setPresence(next);
-      setMenuOpen(false);
-    } catch (error) {
-      setProfileError(error?.message || t("Could not update your presence."));
-      setProfileOpen(true);
-      setMenuOpen(false);
-    }
   };
 
   const confirmLogout = async () => {
@@ -134,10 +119,9 @@ export default function Topbar({ placeholder = "Search…", value, onChange, hid
         <div className="profile-menu-wrap">
           <button className="profile-trigger" onClick={() => setMenuOpen((v) => !v)} aria-label={t("Admin menu")} aria-expanded={menuOpen}>
             <span className="icon-action profile-action">{profile.photo ? <img src={profile.photo} alt="" /> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z" /></svg>}</span>
-            <span className={`presence-label ${presence === "Active" ? "is-active" : "is-offline"}`}><i />{t(presence)}</span>
+            <span className="presence-label">{t("Administrator")}</span>
           </button>
           {menuOpen && <div className="profile-dropdown">
-            <button type="button" onClick={togglePresence}>{t("Set as")} {t(presence === "Active" ? "Offline" : "Active")}</button>
             <button type="button" onClick={() => { setMenuOpen(false); setProfileError(""); setProfileMessage(""); setProfileOpen(true); }}>{t("Edit Profile")}</button>
             <button type="button" onClick={() => { setMenuOpen(false); setLogoutOpen(true); }}>{t("Log Out")}</button>
           </div>}
