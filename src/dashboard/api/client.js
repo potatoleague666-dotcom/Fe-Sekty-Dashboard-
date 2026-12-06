@@ -211,7 +211,6 @@ export const api = {
 
   applications: {
     list: (params) => get("/role-applications", params),
-    submit: (data) => post("/role-applications", data),
     approve: (id) => post(`/role-applications/${id}/approve`),
     reject: (id, reason) => post(`/role-applications/${id}/reject`, { reason }),
   },
