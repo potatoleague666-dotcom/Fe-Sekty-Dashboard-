@@ -2,7 +2,7 @@
 // Expected success: { success: true, data: {...} }
 // Expected error: { success: false, error: { code, message } }
 
-const BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:3000/api/v1").replace(/\/$/, "");
+const BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1").replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(code, message, status) {
@@ -14,6 +14,9 @@ export class ApiError extends Error {
 }
 
 export async function post(path, body) {
+  const token = (() => {
+    try { return localStorage.getItem("fs-token"); } catch { return null; }
+  })();
   let res;
 
   try {
@@ -21,6 +24,7 @@ export async function post(path, body) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(body),
     });
@@ -50,5 +54,5 @@ export async function post(path, body) {
     );
   }
 
-  return json?.data ?? null;
+  return json?.data ?? json;
 }
