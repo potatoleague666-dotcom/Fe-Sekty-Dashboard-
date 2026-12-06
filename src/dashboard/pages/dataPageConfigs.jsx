@@ -77,7 +77,7 @@ export const CONFIGS = {
     sortText: "Sort: Newest",
     sortLabel: "Sort: Oldest",
     exportBtn: true,
-    match: (x, f) => (f === "pending" ? x.id === "Pending" : x.s.toLowerCase() === f),
+    match: (x, f) => (f === "pending" ? (x.verificationStatus || "Pending") === "Pending" : x.s.toLowerCase() === f),
     row: (x, i, run) => (
       <tr>
         <td>
@@ -86,7 +86,7 @@ export const CONFIGS = {
         <td>{x.p}</td>
         <td>{x.u}</td>
         <td>
-          <span className={`s ${x.id === "Pending" ? "y" : ""}`}>{tr(x.id)}</span>
+          <span className={`s ${(x.verificationStatus || "Pending") === "Pending" ? "y" : ""}`}>{tr(x.studentId || "Not submitted")}</span>
         </td>
         <td>{x.r}</td>
         <td>{x.j}</td>
@@ -96,7 +96,7 @@ export const CONFIGS = {
         </td>
         <td>
           {bt(run, i, "View")}
-          {x.studentId && x.studentId !== "—" && x.id !== "Verified" && bt(run, i, "Verify", "f")}
+          {x.studentId && x.verificationStatus === "Pending" && bt(run, i, "Verify", "f")}
           {x.s === "Banned" ? bt(run, i, "Activate", "f") : bt(run, i, "Ban", "d")}
         </td>
       </tr>
@@ -298,6 +298,7 @@ export const CONFIGS = {
         </td>
         <td>
           {bt(run, i, "View")}
+          {x.s === "Open" && bt(run, i, "Cancel", "d")}
         </td>
       </tr>
     ),
