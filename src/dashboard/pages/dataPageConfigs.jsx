@@ -99,7 +99,7 @@ export const CONFIGS = {
         </td>
         <td>
           {bt(run, i, "View")}
-          {x.id !== "Verified" && bt(run, i, "Verify", "f")}
+          {x.studentId && x.studentId !== "—" && x.id !== "Verified" && bt(run, i, "Verify", "f")}
           {x.s === "Banned" ? bt(run, i, "Activate", "f") : bt(run, i, "Ban", "d")}
         </td>
       </tr>
@@ -363,7 +363,8 @@ export const CONFIGS = {
           <Pill s={x.s} />
           <div>
             {bt(run, i, "View")}
-            
+            {bt(run, i, "Edit")}
+            {x.s === "Inactive" && bt(run, i, "Activate", "f")}
           </div>
         </div>
       </div>
@@ -507,7 +508,7 @@ export const CONFIGS = {
         <td><Who n={x.n} sub={x.e} /></td>
         <td><span className="s">{tr("Admin")}</span></td>
         <td><Pill s={x.s} /></td>
-        <td>{bt(run, i, "View")}{bt(run, i, "Remove", "d")}</td>
+        <td>{bt(run, i, "View")}{bt(run, i, "Edit")}{bt(run, i, "Remove", "d")}</td>
       </tr>
     ),
     act: (d, i, a) => a === "Remove" ? d.filter((_, k) => k !== i) : d,
