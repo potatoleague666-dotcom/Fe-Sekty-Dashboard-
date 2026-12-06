@@ -97,7 +97,7 @@ export default function DataPage({ name }) {
       const values = name === "routes"
         ? { id: item.id, n: item.n, origin: item.origin || "", destination: item.destination || "", distanceKm: Number(item.distanceKm || 0) }
         : name === "admin"
-          ? { id: item.id, n: item.n, e: item.e, s: item.s }
+          ? { id: item.id, n: item.n, s: item.s }
           : { ...item };
       return setModal({ type: "form", mode: "edit", index: i, values });
     }
@@ -386,7 +386,7 @@ export default function DataPage({ name }) {
               <button className="modal-close" onClick={() => setModal(null)} aria-label="Close">×</button>
             </div>
             {modal.type === "view" && <div className="modal-details">{Object.entries(modal.values || {}).map(([key, value]) => <div className="modal-detail" key={key}><span>{t(key)}</span><strong>{t(String(value ?? "—"))}</strong></div>)}</div>}
-            {modal.type === "form" && <div className="modal-form">{Object.entries(modal.values).map(([key, value]) => <label className="modal-field" key={key}><span>{t(({n:"Name",e:"Email",p:"Phone Number",u:"University",location:"Location",id:"Student ID",r:"Rides",j:"Joined",s:"Status",l:"License Number",v:"Vehicle",pl:"Plate Number",seats:"Seats",d:"Documents",rt:"Rating",km:"Distance",role:"Role",w:"Last Active",e:"Email",p:"Phone Number",u:"University",a:"Against",sub:"Subject",t:"Time",st:"Rating",c:"Comment",read:"Read",license:"License Number",vehicle:"Vehicle",plate:"Plate Number"})[key] || key)}</span><input type={typeof value === "number" ? "number" : key === "e" ? "email" : "text"} value={value ?? ""} onChange={(e) => setModal((current) => ({ ...current, values: { ...current.values, [key]: typeof value === "number" ? Number(e.target.value) : e.target.value } }))} /></label>)}</div>}
+            {modal.type === "form" && <div className="modal-form">{Object.entries(modal.values).map(([key, value]) => <label className="modal-field" key={key}><span>{t(({n:"Name",e:"Email",p:"Phone Number",u:"University",location:"Location",id:"Student ID",r:"Rides",j:"Joined",s:"Status",l:"License Number",v:"Vehicle",pl:"Plate Number",seats:"Seats",d:"Documents",rt:"Rating",km:"Distance",role:"Role",w:"Last Active",e:"Email",p:"Phone Number",u:"University",a:"Against",sub:"Subject",t:"Time",st:"Rating",c:"Comment",read:"Read",license:"License Number",vehicle:"Vehicle",plate:"Plate Number"})[key] || key)}</span><input type={key === "password" ? "password" : typeof value === "number" ? "number" : key === "e" ? "email" : "text"} value={value ?? ""} onChange={(e) => setModal((current) => ({ ...current, values: { ...current.values, [key]: typeof value === "number" ? Number(e.target.value) : e.target.value } }))} /></label>)}</div>}
             {modal.type === "assign" && <div className="modal-form"><label className="modal-field"><span>{t("Driver")}</span><input autoFocus value={modal.values.driver} onChange={(e) => setModal((current) => ({ ...current, values: { driver: e.target.value } }))} placeholder={t("Enter driver name")}/></label></div>}
             {modal.type === "filter" && <div className="modal-form"><label className="modal-field"><span>{t("Filter")}</span><input autoFocus value={modal.values.query} onChange={(e) => setModal((current) => ({ ...current, values: { query: e.target.value } }))}/></label></div>}
             {modal.type === "confirm" && <p className="modal-message"><span aria-hidden="true">⚠</span><strong>{t("Are you sure?")}</strong></p>}
