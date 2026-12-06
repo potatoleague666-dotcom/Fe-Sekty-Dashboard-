@@ -506,7 +506,7 @@ export const CONFIGS = {
     row: (x, i, run) => (
       <tr>
         <td><Who n={x.n} sub={x.e} /></td>
-        <td><span className="s">{tr("Admin")}</span></td>
+        <td><span className="s">{tr(x.role || "Admin")}</span></td>
         <td><Pill s={x.s} /></td>
         <td>{bt(run, i, "View")}{bt(run, i, "Edit")}{bt(run, i, "Remove", "d")}</td>
       </tr>
