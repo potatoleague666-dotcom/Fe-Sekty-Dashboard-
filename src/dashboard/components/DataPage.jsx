@@ -93,7 +93,14 @@ export default function DataPage({ name }) {
       }
       return setModal({ type: "view", title: t("Details") + " · " + (item?.n || item?.id || ""), values: Object.fromEntries(Object.entries(item).map(([key, value]) => [key === "p" && name === "complaints" ? "Priority" : DETAIL_LABELS[key] || key, value])) });
     }
-    if (action === "Edit") return setModal({ type: "form", mode: "edit", index: i, values: { ...item } });
+    if (action === "Edit") {
+      const values = name === "routes"
+        ? { id: item.id, n: item.n, origin: item.origin || "", destination: item.destination || "", distanceKm: Number(item.distanceKm || 0) }
+        : name === "admin"
+          ? { id: item.id, n: item.n, e: item.e, s: item.s }
+          : { ...item };
+      return setModal({ type: "form", mode: "edit", index: i, values });
+    }
     if (action === "Assign") return setModal({ type: "assign", index: i, values: { driver: "" } });
     if (["Ban", "Remove", "Cancel", "Reject"].includes(action)) return setModal({ type: "confirm", index: i, action, values: item });
     try {
