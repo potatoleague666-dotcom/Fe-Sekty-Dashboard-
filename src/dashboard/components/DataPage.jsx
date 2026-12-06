@@ -256,6 +256,9 @@ export default function DataPage({ name }) {
         </div>
       )}
 
+      {loadError && <div className="cd" role="alert" style={{ padding: 12, color: "#a33" }}>{loadError}</div>}
+      {loading && <div className="cd" style={{ padding: 16 }}>Loading live data…</div>}
+      {!loading && !loadError && data.length === 0 && <div className="cd" style={{ padding: 16 }}>No records have been saved in the database yet.</div>}
       {cfg.extra}
 
       {(cfg.filters || cfg.sortText || cfg.exportBtn || cfg.filterBtn) && (
