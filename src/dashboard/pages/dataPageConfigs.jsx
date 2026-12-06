@@ -1,4 +1,3 @@
-import * as D from "../data/sampleData";
 import { Btn, Pill, Who, stars, ini } from "../components/ui";
 import { Icon, NOTE_ICONS } from "../components/icons";
 import { translate } from "../i18n";
@@ -28,7 +27,6 @@ export const CONFIGS = {
     placeholder: "Search driver applications by name, email or phone…",
     layout: "table",
     headers: ["Applicant", "University email", "University", "Phone", "Submitted", "Status", "Actions"],
-    data: D.roleApplications.filter((application) => application.role === "Driver"),
     stats: [
       { label: "Total Applications", value: "3", sub: "Driver requests" },
       { label: "Pending Review", value: "2", sub: "Awaiting admin decision", amber: true },
@@ -64,7 +62,6 @@ export const CONFIGS = {
     placeholder: "Search riders by name or phone…",
     layout: "table",
     headers: ["Rider", "Phone", "University", "Student ID", "Rides", "Joined", "Status", "Actions"],
-    data: D.riders,
     stats: [
       { label: "Total Riders", value: "930", sub: "+10% this month" },
       { label: "Active Today", value: "214", sub: "+4% vs yesterday" },
@@ -118,7 +115,6 @@ export const CONFIGS = {
     placeholder: "Search drivers by name or plate…",
     layout: "table",
     headers: ["Driver", "Phone", "Vehicle", "Documents", "Rating", "Rides", "Status", "Actions"],
-    data: D.drivers,
     stats: [
       { label: "Total Drivers", value: "320", sub: "+8% this month" },
       { label: "Online Now", value: "97", sub: "Live" },
@@ -183,7 +179,6 @@ export const CONFIGS = {
     placeholder: "Search requests…",
     layout: "table",
     headers: ["ID", "Rider", "Route", "Driver", "Time", "Status", "Actions"],
-    data: D.requests,
     stats: [
       { label: "Total Requests", value: "24", sub: "+6% vs yesterday" },
       { label: "Pending", value: "8", sub: "Awaiting a driver", amber: true },
@@ -231,7 +226,6 @@ export const CONFIGS = {
     placeholder: "Search complaints…",
     layout: "table",
     headers: ["ID", "From", "Against", "Subject", "Priority", "Status", "Actions"],
-    data: D.complaints,
     stats: [
       { label: "Open", value: "14", sub: "Needs action", amber: true },
       { label: "In Review", value: "6", sub: "Being handled" },
@@ -240,8 +234,7 @@ export const CONFIGS = {
     filters: [
       { f: "all", label: "All" },
       { f: "open", label: "Open" },
-      { f: "inreview", label: "In Review" },
-      { f: "resolved", label: "Resolved" },
+            { f: "resolved", label: "Resolved" },
     ],
     sortText: "Sort: Newest",
     exportBtn: true,
@@ -281,7 +274,6 @@ export const CONFIGS = {
     placeholder: "Search rides…",
     layout: "table",
     headers: ["ID", "Rider", "Driver", "Route", "Date", "Status", "Actions"],
-    data: D.rides,
     stats: [
       { label: "Total Rides", value: "486", sub: "+15% this month" },
       { label: "In Progress", value: "23", sub: "Live" },
@@ -322,7 +314,6 @@ export const CONFIGS = {
     layout: "cards",
     ps: 6,
     addLabel: "Add Route",
-    data: D.routes,
     stats: [
       { label: "Total Routes", value: "85", sub: "+5% this month" },
       { label: "Active", value: "78", sub: "92% of routes" },
@@ -385,11 +376,10 @@ export const CONFIGS = {
     placeholder: "Search notifications…",
     layout: "list",
     ps: 6,
-    data: D.notifications,
     markAll: (d) => d.map((x) => ({ ...x, read: true })),
     filters: [
-      { f: "all", label: "All 48" },
-      { f: "unread", label: "Unread 2" },
+      { f: "all", label: "All" },
+      { f: "unread", label: "Unread" },
       { f: "drivers", label: "Drivers" },
       { f: "rides", label: "Rides" },
       { f: "complaints", label: "Complaints" },
@@ -419,7 +409,6 @@ export const CONFIGS = {
     sub: "What riders say about drivers",
     placeholder: "Search reviews…",
     layout: "list",
-    data: D.reviews,
     extra: (
       <div className="gr" style={{ gridTemplateColumns: "1fr 2fr" }}>
         <div className="cd">
@@ -501,7 +490,6 @@ export const CONFIGS = {
     placeholder: "Search admins…",
     layout: "table",
     headers: ["Admin", "Role", "Status", "Actions"],
-    data: D.admins,
     stats: [],
     row: (x, i, run) => (
       <tr>
@@ -547,7 +535,6 @@ export const CONFIGS = {
     exportInHeader: true,
     layout: "table",
     headers: ["Time", "Admin", "Action", "Target", "IP address"],
-    data: D.audit,
     filters: [
       { f: "all", label: "All" },
       { f: "logins", label: "Logins" },
