@@ -1,9 +1,10 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import Topbar from "./Topbar";
 import { Stat } from "./ui";
 import { CONFIGS } from "../pages/dataPageConfigs";
 import { useLanguage } from "../i18n";
+import { api } from "../api/client";
 
 const DETAIL_LABELS = {
   id: "ID", n: "Name", e: "Email", p: "Phone Number", u: "University",
@@ -23,7 +24,22 @@ export default function DataPage({ name }) {
   const [params] = useSearchParams();
 
   const initialFilter = params.get("f");
-  const [data, setData] = useState(cfg.data);
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const loadData = async () => {
+    const loaders = { riders: () => api.riders.list(), drivers: () => api.drivers.list(), applications: () => api.applications.list(), requests: () => api.requests.list(), complaints: () => api.complaints.list(), rides: () => api.rides.list(), routes: () => api.routes.list(), notifications: () => api.notifications.list(), reviews: () => api.reviews.list(), admin: () => api.admins.list(), audit: () => api.audit.list() };
+    const loader = loaders[name];
+    if (!loader) { setData([]); setLoading(false); return; }
+    setLoading(true); setLoadError("");
+    try {
+      const response = await loader();
+      const rows = Array.isArray(response) ? response : Array.isArray(response?.data) ? response.data : Array.isArray(response?.data?.items) ? response.data.items : Array.isArray(response?.items) ? response.items : [];
+      setData(rows);
+    } catch (error) { setData([]); setLoadError(error?.message || "Could not load data from the backend."); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { loadData(); }, [name]);
   const [filter, setFilter] = useState(
     cfg.filters?.some((f) => f.f === initialFilter) ? initialFilter : "all"
   );
