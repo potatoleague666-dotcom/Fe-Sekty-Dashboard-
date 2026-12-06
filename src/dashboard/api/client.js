@@ -220,6 +220,8 @@ export const api = {
     get: (id) => get(`/requests/${id}`),
     assign: (id, driverId) =>
       post(`/requests/${id}/assign`, { driverId }),
+    approve: (id) => post(`/requests/${id}/approve`),
+    reject: (id, reason) => post(`/requests/${id}/reject`, { reason }),
   },
 
   complaints: {
