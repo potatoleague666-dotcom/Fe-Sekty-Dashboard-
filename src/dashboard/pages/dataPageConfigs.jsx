@@ -99,6 +99,7 @@ export const CONFIGS = {
         </td>
         <td>
           {bt(run, i, "View")}
+          {x.id !== "Verified" && bt(run, i, "Verify", "f")}
           {x.s === "Banned" ? bt(run, i, "Activate", "f") : bt(run, i, "Ban", "d")}
         </td>
       </tr>
@@ -124,10 +125,10 @@ export const CONFIGS = {
     ],
     filters: [
       { f: "all", label: "All" },
-      { f: "online", label: "Online" },
-      { f: "offline", label: "Offline" },
+      { f: "active", label: "Active" },
       { f: "banned", label: "Banned" },
     ],
+    match: (x, f) => f === "all" || (f === "banned" ? x.s === "Banned" : f === "active" ? x.s === "Active" || x.s === "Online" : false),
     sortText: "Sort: Rating",
     sortLabel: "Sort: Most rides",
     sortFn: (a, b) => b.r - a.r,
@@ -244,6 +245,7 @@ export const CONFIGS = {
     ],
     sortText: "Sort: Newest",
     exportBtn: true,
+    match: (x, f) => f === "all" || x.s.toLowerCase().replace(/ /g, "") === f,
     row: (x, i, run) => (
       <tr>
         <td>
@@ -319,6 +321,7 @@ export const CONFIGS = {
     placeholder: "Search routes…",
     layout: "cards",
     ps: 6,
+    addLabel: "Add Route",
     data: D.routes,
     stats: [
       { label: "Total Routes", value: "85", sub: "+5% this month" },
@@ -493,6 +496,7 @@ export const CONFIGS = {
   admin: {
     title: "Admin Management",
     sub: "Manage admin accounts",
+    addLabel: "Add Admin",
     placeholder: "Search admins…",
     layout: "table",
     headers: ["Admin", "Role", "Status", "Actions"],
@@ -507,6 +511,31 @@ export const CONFIGS = {
       </tr>
     ),
     act: (d, i, a) => a === "Remove" ? d.filter((_, k) => k !== i) : d,
+  },
+
+  emergencies: {
+    title: "Emergency Alerts",
+    sub: "Review active student emergency requests",
+    placeholder: "Search emergency alerts…",
+    layout: "table",
+    headers: ["Time", "Student", "Trip", "Message", "Status", "Actions"],
+    filters: [
+      { f: "all", label: "All" },
+      { f: "open", label: "Open" },
+      { f: "resolved", label: "Resolved" },
+    ],
+    match: (x, f) => f === "all" || x.s.toLowerCase() === f,
+    row: (x, i, run) => (
+      <tr>
+        <td>{x.t}</td>
+        <td><Who n={x.n} sub={x.e} /></td>
+        <td>{x.r}</td>
+        <td>{x.message}</td>
+        <td><Pill s={x.s} /></td>
+        <td>{x.s === "Open" && bt(run, i, "Resolve", "f")}</td>
+      </tr>
+    ),
+    act: (d) => d,
   },
 
   audit: {
