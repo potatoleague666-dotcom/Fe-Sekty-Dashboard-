@@ -171,7 +171,7 @@ export default function DataPage({ name }) {
       { label: "Total Riders", value: String(data.length), sub: "Registered student accounts" },
       { label: "Active", value: String(count((x) => x.s === "Active")), sub: "Active accounts" },
       { label: "Banned", value: String(count((x) => x.s === "Banned")), sub: "Disabled accounts" },
-      { label: "Pending ID Verification", value: String(count((x) => x.id === "Pending")), sub: "Requires review", amber: true },
+      { label: "Pending ID Verification", value: String(count((x) => (x.verificationStatus || "Pending") === "Pending")), sub: "Requires review", amber: true },
     ];
     if (name === "drivers") return [
       { label: "Total Drivers", value: String(data.length), sub: "Approved drivers" },
