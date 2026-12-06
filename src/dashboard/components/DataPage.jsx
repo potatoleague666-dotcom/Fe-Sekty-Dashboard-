@@ -111,6 +111,7 @@ export default function DataPage({ name }) {
       else if (name === "drivers" && action === "Activate") await api.drivers.activate(item.userId || id);
       else if (name === "riders" && action === "Verify") await api.riders.verifyStudent(item.userId || id);
       else if (name === "routes" && action === "Activate") await api.routes.activate(id);
+      else if (name === "routes" && action === "Deactivate") await api.routes.deactivate(id);
       else if (name === "emergencies" && action === "Resolve") await api.emergencies.resolve(id, "Reviewed by administrator");
       else if (name === "riders" && action === "Activate") await api.riders.activate(item.userId || id);
       else if (name === "reviews" && action === "Flag") await api.reviews.toggleFlag(id);
