@@ -192,3 +192,8 @@ input:focus,select:focus{outline:2px solid rgba(47,138,98,.24);outline-offset:1p
 .profile-photo-actions small{width:100%;color:#777;font-size:11px;}
 .upload-photo{position:relative;overflow:hidden;cursor:pointer;}
 .upload-photo input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+
+
+.notification-action{position:relative}
+.notification-count{position:absolute;top:-5px;right:-7px;min-width:17px;height:17px;padding:0 4px;border:2px solid #fbfaf6;border-radius:999px;background:#c7463d;color:#fff;font-size:9px;font-weight:700;line-height:13px;text-align:center}
+.rtl .notification-count{right:auto;left:-7px}
