@@ -1,9 +1,12 @@
 // src/dashboard/api/client.js
 
 const API_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:3000/api/v1";
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1";
 
 const TOKEN_KEY = "fs-token";
+const REFRESH_KEY = "fs-refresh-token";
+const CLIENT_ID = import.meta.env.VITE_OIDC_CLIENT_ID || "FeSekty_Mobile";
+const API_ORIGIN = API_URL.replace(/\\/api\\/v1\\/?$/, "");
 
 export const getToken = () => {
   try {
@@ -13,15 +16,46 @@ export const getToken = () => {
   }
 };
 
-export const setToken = (token) => {
+export const setToken = (token, refreshToken) => {
   try {
     if (token) {
       localStorage.setItem(TOKEN_KEY, token);
+      if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken);
     } else {
       localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(REFRESH_KEY);
     }
   } catch {
     // Storage unavailable
+  }
+};
+
+const refreshSession = async () => {
+  const refreshToken = (() => {
+    try { return localStorage.getItem(REFRESH_KEY); } catch { return null; }
+  })();
+  if (!refreshToken) return false;
+
+  try {
+    const body = new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: CLIENT_ID,
+      refresh_token: refreshToken,
+      scope: "openid profile email roles offline_access FeSekty",
+    });
+    const response = await fetch(`${API_ORIGIN}/connect/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    });
+    if (!response.ok) throw new Error("Refresh failed");
+    const tokens = await response.json();
+    if (!tokens?.access_token) throw new Error("Refresh response has no access token");
+    setToken(tokens.access_token, tokens.refresh_token);
+    return true;
+  } catch {
+    setToken(null);
+    return false;
   }
 };
 
@@ -55,52 +89,42 @@ const buildQuery = (params = {}) => {
 
 async function request(method, path, options = {}) {
   const { params, body, form } = options;
+  const url = `${API_URL}${path}${buildQuery(params)}`;
 
-  const headers = {};
-  const token = getToken();
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-  }
+  const send = async () => {
+    const headers = {};
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    return fetch(url, {
+      method,
+      headers,
+      body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
+    });
+  };
 
   let response;
-
   try {
-    response = await fetch(
-      `${API_URL}${path}${buildQuery(params)}`,
-      {
-        method,
-        headers,
-        body:
-          form ??
-          (body !== undefined ? JSON.stringify(body) : undefined),
-      }
-    );
+    response = await send();
   } catch {
-    throw new Error(
-      "Cannot connect to the server. Please check your connection."
-    );
+    throw new Error("Cannot connect to the Fe Sekty backend. Check that it is running and VITE_API_URL points to it.");
   }
 
-  if (response.status === 401 && path !== "/auth/login") {
-    setToken(null);
-    window.dispatchEvent(new Event("auth:expired"));
+  if (response.status === 401 && path !== "/auth/login" && path !== "/auth/logout") {
+    const refreshed = await refreshSession();
+    if (refreshed) {
+      try { response = await send(); }
+      catch { throw new Error("Cannot connect to the Fe Sekty backend."); }
+    }
+    if (!refreshed || response.status === 401) {
+      setToken(null);
+      window.dispatchEvent(new Event("auth:expired"));
+    }
   }
 
-  if (response.status === 204) {
-    return null;
-  }
-
+  if (response.status === 204) return null;
   const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    throw new ApiError(response.status, data);
-  }
-
+  if (!response.ok) throw new ApiError(response.status, data);
   return data;
 }
 
@@ -130,7 +154,8 @@ export const api = {
 
       // According to docs/openapi.yaml, the response contains "token"
       const token = response?.token || response?.accessToken || response?.data?.token || response?.data?.accessToken;
-      if (token) setToken(token);
+      const refreshToken = response?.refreshToken || response?.data?.refreshToken;
+      if (token) setToken(token, refreshToken);
 
       return response;
     },
