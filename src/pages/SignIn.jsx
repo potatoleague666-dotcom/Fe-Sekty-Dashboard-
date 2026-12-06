@@ -60,6 +60,8 @@ export default function SignIn() {
         setError("Invalid email or password");
       } else if (err.code === "ACCOUNT_DISABLED") {
         setError("This account is disabled. Please contact support.");
+      } else if (err.code === "DASHBOARD_ACCESS_DENIED") {
+        setError("This account is a student account. Only administrators can sign in to the Dashboard.");
       } else if (err.code === "TOO_MANY_ATTEMPTS") {
         setError("Too many attempts. Please try again later.");
       } else if (err.code === "NETWORK_ERROR") {
