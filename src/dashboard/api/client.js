@@ -168,7 +168,10 @@ export const api = {
       }
     },
 
-    me: () => get("/auth/me"),
+    me: async () => {
+      const response = await get("/auth/me");
+      return response?.data ?? response;
+    },
 
     // University-member authentication is handled by Microsoft Entra ID.
     // The backend owns the OIDC flow and validates the university tenant/domain.
