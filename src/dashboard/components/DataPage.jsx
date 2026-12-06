@@ -110,31 +110,41 @@ export default function DataPage({ name }) {
     } catch (error) { setLoadError(error?.message || "The action could not be saved."); }
   };
   const add = () => setModal({ type: "form", mode: "add", values: makeDefaults() });
-  const saveModal = () => {
+  const saveModal = async () => {
     if (!modal) return;
-    if (modal.type === "form") {
-      const values = { ...modal.values };
-      if (modal.mode === "add") {
-        if (name === "riders" || name === "drivers" || name === "admin") {
-          const first = String(values.n || "user").trim().split(/\s+/)[0].toLowerCase();
-          if (!values.e && name !== "drivers") values.e = `${first}@${name === "admin" ? "fesekty.com" : "mail.com"}`;
+    try {
+      if (modal.type === "form") {
+        const values = { ...modal.values };
+        if (name === "routes") {
+          const payload = { name: values.n, origin: values.origin || values.n, destination: values.destination || values.n, distanceKm: Number(values.distanceKm || String(values.km || "0").replace(/[^0-9.]/g, "")), stops: values.stops || [] };
+          if (modal.mode === "add") await api.routes.create(payload); else await api.routes.update(values.id, payload);
+        } else if (name === "admin" && modal.mode === "add") {
+          await api.admins.create({ name: values.n, email: values.e, password: values.password, role: values.role });
+        } else if (name === "admin" && modal.mode === "edit") {
+          await api.admins.update(values.id, { name: values.n, email: values.e, role: values.role, isActive: values.s === "Active" });
         }
-        setData((current) => [...current, values]);
-      } else setData((current) => current.map((item, index) => index === modal.index ? { ...item, ...values } : item));
-    } else if (modal.type === "assign") {
-      if (!modal.values.driver.trim()) return;
-      setData((current) => current.map((item, index) => index === modal.index ? { ...item, d: modal.values.driver.trim(), s: "Accepted" } : item));
-    } else if (modal.type === "confirm") {
-      const { index, action } = modal;
-      if (action === "Ban") setData((current) => current.map((x, k) => k === index ? { ...x, s: "Banned" } : x));
-      else if (action === "Cancel") setData((current) => current.map((x, k) => k === index ? { ...x, s: "Cancelled" } : x));
-      else if (action === "Reject" && (name === "applications" || name === "requests")) setData((current) => cfg.act(current, index, action));
-      else if (action === "Reject" || action === "Remove") setData((current) => current.filter((_, k) => k !== index));
-      else { const next = cfg.act(data, index, action); if (next !== data) setData(next); }
-    }
-    setModal(null);
+        await loadData();
+      } else if (modal.type === "assign") {
+        const item = data[modal.index]; const driverId = modal.values.driver.trim();
+        if (!driverId) return;
+        await api.requests.assign(item.requestId || item.id, driverId); await loadData();
+      } else if (modal.type === "confirm") {
+        const { index, action } = modal; const item = data[index];
+        if (action === "Ban" && name === "riders") await api.riders.ban(item.userId || item.id, "Banned by administrator");
+        else if (action === "Ban" && name === "drivers") await api.drivers.ban(item.userId || item.id, "Banned by administrator");
+        else if (action === "Cancel" && name === "rides") await api.rides.cancel(item.rideId || item.id);
+        else if (action === "Reject" && name === "applications") await api.applications.reject(item.id, "Application rejected by administrator");
+        else if (action === "Reject" && name === "requests") await api.requests.reject(item.requestId || item.id, "Request rejected by administrator");
+        else if (action === "Remove" && name === "admin") await api.admins.remove(item.id);
+        await loadData();
+      }
+      setModal(null);
+    } catch (error) { setLoadError(error?.message || "The change could not be saved."); }
   };
-  const markAll = () => setData(cfg.markAll(data));
+  const markAll = async () => {
+    try { await api.notifications.markAllRead(); await loadData(); }
+    catch (error) { setLoadError(error?.message || "Could not mark notifications as read."); }
+  };
   const pageStats = name === "admin" ? [
     { label: "Total Admins", value: String(data.length), sub: "Admin accounts" },
     { label: "Active Now", value: String(data.filter((x) => x.s === "Active").length), sub: "Online" },
