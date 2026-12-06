@@ -9,7 +9,7 @@ import Settings from "./pages/Settings";
 
 const DATA_PAGES = [
   "riders", "drivers", "applications", "requests", "complaints",
-  "rides", "routes", "notifications", "reviews", "admin", "audit",
+  "rides", "routes", "notifications", "reviews", "emergencies", "admin", "audit",
 ];
 
 export default function DashboardRoutes() {

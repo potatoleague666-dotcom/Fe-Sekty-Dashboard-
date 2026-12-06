@@ -144,6 +144,12 @@ export default function Layout() {
         />
 
         <NavItem
+          to="/emergencies"
+          icon="emergency"
+          label="Emergency Alerts"
+        />
+
+        <NavItem
           to="/reports"
           icon="reports"
           label="Reports"

@@ -4,11 +4,15 @@ import { post } from "./httpClient";
 import { mockAuth } from "./mockAuth";
 import { mockApi as mockPassword } from "./mockPassword";
 
-const USE_MOCK = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== "false";
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 const saveSession = (result) => {
   const token = result?.token || result?.accessToken || result?.data?.token || result?.data?.accessToken;
   if (token) {
-    try { localStorage.setItem("fs-token", token); } catch {}
+    try {
+      localStorage.setItem("fs-token", token);
+      const refreshToken = result?.refreshToken || result?.data?.refreshToken;
+      if (refreshToken) localStorage.setItem("fs-refresh-token", refreshToken);
+    } catch {}
   }
   return result;
 };

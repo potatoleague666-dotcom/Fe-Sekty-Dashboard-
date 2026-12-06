@@ -1,4 +1,3 @@
-import * as D from "../data/sampleData";
 import { Btn, Pill, Who, stars, ini } from "../components/ui";
 import { Icon, NOTE_ICONS } from "../components/icons";
 import { translate } from "../i18n";
@@ -28,7 +27,6 @@ export const CONFIGS = {
     placeholder: "Search driver applications by name, email or phone…",
     layout: "table",
     headers: ["Applicant", "University email", "University", "Phone", "Submitted", "Status", "Actions"],
-    data: D.roleApplications.filter((application) => application.role === "Driver"),
     stats: [
       { label: "Total Applications", value: "3", sub: "Driver requests" },
       { label: "Pending Review", value: "2", sub: "Awaiting admin decision", amber: true },
@@ -64,7 +62,6 @@ export const CONFIGS = {
     placeholder: "Search riders by name or phone…",
     layout: "table",
     headers: ["Rider", "Phone", "University", "Student ID", "Rides", "Joined", "Status", "Actions"],
-    data: D.riders,
     stats: [
       { label: "Total Riders", value: "930", sub: "+10% this month" },
       { label: "Active Today", value: "214", sub: "+4% vs yesterday" },
@@ -80,7 +77,7 @@ export const CONFIGS = {
     sortText: "Sort: Newest",
     sortLabel: "Sort: Oldest",
     exportBtn: true,
-    match: (x, f) => (f === "pending" ? x.id === "Pending" : x.s.toLowerCase() === f),
+    match: (x, f) => (f === "pending" ? (x.verificationStatus || "Pending") === "Pending" : x.s.toLowerCase() === f),
     row: (x, i, run) => (
       <tr>
         <td>
@@ -89,7 +86,7 @@ export const CONFIGS = {
         <td>{x.p}</td>
         <td>{x.u}</td>
         <td>
-          <span className={`s ${x.id === "Pending" ? "y" : ""}`}>{tr(x.id)}</span>
+          <span className={`s ${(x.verificationStatus || "Pending") === "Pending" ? "y" : ""}`}>{tr(x.studentId || "Not submitted")}</span>
         </td>
         <td>{x.r}</td>
         <td>{x.j}</td>
@@ -99,6 +96,7 @@ export const CONFIGS = {
         </td>
         <td>
           {bt(run, i, "View")}
+          {x.studentId && x.verificationStatus === "Pending" && bt(run, i, "Verify", "f")}
           {x.s === "Banned" ? bt(run, i, "Activate", "f") : bt(run, i, "Ban", "d")}
         </td>
       </tr>
@@ -117,17 +115,16 @@ export const CONFIGS = {
     placeholder: "Search drivers by name or plate…",
     layout: "table",
     headers: ["Driver", "Phone", "Vehicle", "Documents", "Rating", "Rides", "Status", "Actions"],
-    data: D.drivers,
     stats: [
       { label: "Total Drivers", value: "320", sub: "+8% this month" },
       { label: "Online Now", value: "97", sub: "Live" },
     ],
     filters: [
       { f: "all", label: "All" },
-      { f: "online", label: "Online" },
-      { f: "offline", label: "Offline" },
+      { f: "active", label: "Active" },
       { f: "banned", label: "Banned" },
     ],
+    match: (x, f) => f === "all" || (f === "banned" ? x.s === "Banned" : f === "active" ? x.s === "Active" || x.s === "Online" : false),
     sortText: "Sort: Rating",
     sortLabel: "Sort: Most rides",
     sortFn: (a, b) => b.r - a.r,
@@ -182,7 +179,6 @@ export const CONFIGS = {
     placeholder: "Search requests…",
     layout: "table",
     headers: ["ID", "Rider", "Route", "Driver", "Time", "Status", "Actions"],
-    data: D.requests,
     stats: [
       { label: "Total Requests", value: "24", sub: "+6% vs yesterday" },
       { label: "Pending", value: "8", sub: "Awaiting a driver", amber: true },
@@ -191,12 +187,14 @@ export const CONFIGS = {
     ],
     filters: [
       { f: "all", label: "All" },
-      { f: "rider", label: "Sort by Rider" },
-      { f: "driver", label: "Sort by Driver" },
+      { f: "pending", label: "Pending" },
+      { f: "accepted", label: "Accepted" },
+      { f: "rejected", label: "Rejected" },
+      { f: "cancelled", label: "Cancelled" },
     ],
     sortText: "Sort: Newest",
     exportBtn: true,
-    match: (x, f) => ["rider", "driver"].includes(f) ? (x.requesterRole || x.role || "Rider").toLowerCase() === f : f === "all" || x.s.toLowerCase() === f,
+    match: (x, f) => f === "all" || x.s.toLowerCase() === f,
     row: (x, i, run) => (
       <tr>
         <td>
@@ -230,7 +228,6 @@ export const CONFIGS = {
     placeholder: "Search complaints…",
     layout: "table",
     headers: ["ID", "From", "Against", "Subject", "Priority", "Status", "Actions"],
-    data: D.complaints,
     stats: [
       { label: "Open", value: "14", sub: "Needs action", amber: true },
       { label: "In Review", value: "6", sub: "Being handled" },
@@ -244,6 +241,7 @@ export const CONFIGS = {
     ],
     sortText: "Sort: Newest",
     exportBtn: true,
+    match: (x, f) => f === "all" || x.s.toLowerCase().replace(/ /g, "") === f,
     row: (x, i, run) => (
       <tr>
         <td>
@@ -278,8 +276,7 @@ export const CONFIGS = {
     sub: "All rides on the platform",
     placeholder: "Search rides…",
     layout: "table",
-    headers: ["ID", "Rider", "Driver", "Route", "Date", "Status", "Actions"],
-    data: D.rides,
+    headers: ["ID", "Driver", "Origin", "Destination", "Departure", "Status", "Actions"],
     stats: [
       { label: "Total Rides", value: "486", sub: "+15% this month" },
       { label: "In Progress", value: "23", sub: "Live" },
@@ -296,14 +293,15 @@ export const CONFIGS = {
         <td>
           <Who n={x.n} />
         </td>
-        <td>{x.d}</td>
-        <td>{x.r}</td>
-        <td>{x.t}</td>
+        <td>{x.origin}</td>
+        <td>{x.destination}</td>
+        <td>{x.t ? new Date(x.t).toLocaleString() : "—"}</td>
         <td>
           <Pill s={x.s} />
         </td>
         <td>
           {bt(run, i, "View")}
+          {x.s === "Open" && bt(run, i, "Cancel", "d")}
         </td>
       </tr>
     ),
@@ -319,7 +317,7 @@ export const CONFIGS = {
     placeholder: "Search routes…",
     layout: "cards",
     ps: 6,
-    data: D.routes,
+    addLabel: "Add Route",
     stats: [
       { label: "Total Routes", value: "85", sub: "+5% this month" },
       { label: "Active", value: "78", sub: "92% of routes" },
@@ -360,7 +358,8 @@ export const CONFIGS = {
           <Pill s={x.s} />
           <div>
             {bt(run, i, "View")}
-            
+            {bt(run, i, "Edit")}
+            {x.s === "Inactive" ? bt(run, i, "Activate", "f") : bt(run, i, "Deactivate", "d")}
           </div>
         </div>
       </div>
@@ -381,11 +380,10 @@ export const CONFIGS = {
     placeholder: "Search notifications…",
     layout: "list",
     ps: 6,
-    data: D.notifications,
     markAll: (d) => d.map((x) => ({ ...x, read: true })),
     filters: [
-      { f: "all", label: "All 48" },
-      { f: "unread", label: "Unread 2" },
+      { f: "all", label: "All" },
+      { f: "unread", label: "Unread" },
       { f: "drivers", label: "Drivers" },
       { f: "rides", label: "Rides" },
       { f: "complaints", label: "Complaints" },
@@ -415,7 +413,6 @@ export const CONFIGS = {
     sub: "What riders say about drivers",
     placeholder: "Search reviews…",
     layout: "list",
-    data: D.reviews,
     extra: (
       <div className="gr" style={{ gridTemplateColumns: "1fr 2fr" }}>
         <div className="cd">
@@ -493,20 +490,46 @@ export const CONFIGS = {
   admin: {
     title: "Admin Management",
     sub: "Manage admin accounts",
+    addLabel: "Add Admin",
     placeholder: "Search admins…",
     layout: "table",
     headers: ["Admin", "Role", "Status", "Actions"],
-    data: D.admins,
     stats: [],
     row: (x, i, run) => (
       <tr>
         <td><Who n={x.n} sub={x.e} /></td>
-        <td><span className="s">{tr("Admin")}</span></td>
+        <td><span className="s">{tr(x.role || "Admin")}</span></td>
         <td><Pill s={x.s} /></td>
-        <td>{bt(run, i, "View")}{bt(run, i, "Remove", "d")}</td>
+        <td>{bt(run, i, "View")}{bt(run, i, "Edit")}{bt(run, i, "Remove", "d")}</td>
       </tr>
     ),
     act: (d, i, a) => a === "Remove" ? d.filter((_, k) => k !== i) : d,
+  },
+
+  emergencies: {
+    title: "Emergency Alerts",
+    sub: "Review active student emergency requests",
+    placeholder: "Search emergency alerts…",
+    layout: "table",
+    headers: ["Time", "Student", "Trip", "Message", "Status", "Actions"],
+    data: [],
+    filters: [
+      { f: "all", label: "All" },
+      { f: "open", label: "Open" },
+      { f: "resolved", label: "Resolved" },
+    ],
+    match: (x, f) => f === "all" || x.s.toLowerCase() === f,
+    row: (x, i, run) => (
+      <tr>
+        <td>{x.t}</td>
+        <td><Who n={x.n} sub={x.e} /></td>
+        <td>{x.r}</td>
+        <td>{x.message}</td>
+        <td><Pill s={x.s} /></td>
+        <td>{x.s === "Open" && bt(run, i, "Resolve", "f")}</td>
+      </tr>
+    ),
+    act: (d) => d,
   },
 
   audit: {
@@ -516,7 +539,6 @@ export const CONFIGS = {
     exportInHeader: true,
     layout: "table",
     headers: ["Time", "Admin", "Action", "Target", "IP address"],
-    data: D.audit,
     filters: [
       { f: "all", label: "All" },
       { f: "logins", label: "Logins" },

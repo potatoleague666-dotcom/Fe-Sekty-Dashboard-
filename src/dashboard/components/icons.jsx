@@ -63,6 +63,12 @@ export const NAV_ICONS = {
     </>
   ),
   complaints: complaint,
+  emergency: (
+    <>
+      <path d="M12 3v9M12 16v.5" />
+      <path d="M10 3h4l7 16H3z" />
+    </>
+  ),
   rides: car,
   routes: (
     <>
@@ -99,6 +105,12 @@ export const NAV_ICONS = {
 export const NOTE_ICONS = {
   drivers: car,
   complaints: complaint,
+  emergency: (
+    <>
+      <path d="M12 3v9M12 16v.5" />
+      <path d="M10 3h4l7 16H3z" />
+    </>
+  ),
   rides: (
     <>
       <circle cx="12" cy="12" r="9" />
