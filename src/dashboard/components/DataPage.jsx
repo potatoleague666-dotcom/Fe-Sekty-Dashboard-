@@ -83,29 +83,31 @@ export default function DataPage({ name }) {
     if (name === "routes") return { n: "", km: "—", r: 0, d: 0, s: "Inactive" };
     return {};
   };
-  const run = (i, action) => {
+  const run = async (i, action) => {
     const item = data[i];
+    if (!item) return;
     if (action === "View") {
       if (name === "riders" || name === "drivers") {
-        const details = {
-          Name: item.n || "—",
-          Email: item.e || "—",
-          ID: item.studentId || item.l || item.id || "—",
-          "Phone Number": item.p || "—",
-          University: item.u || "—",
-          Rides: item.r ?? "—",
-          Status: item.s || "—",
-          Joined: item.j || "—",
-        };
-        return setModal({ type: "view", title: `${t("Details")} · ${item.n || ""}`, values: details });
+        const details = { Name: item.n || "—", Email: item.e || "—", ID: item.studentId || item.l || item.id || "—", "Phone Number": item.p || "—", University: item.u || "—", Rides: item.r ?? "—", Status: item.s || "—", Joined: item.j || "—" };
+        return setModal({ type: "view", title: t("Details") + " · " + (item.n || ""), values: details });
       }
-      return setModal({ type: "view", title: `${t("Details")} · ${item?.n || item?.id || ""}`, values: Object.fromEntries(Object.entries(item).map(([key, value]) => [key === "p" && name === "complaints" ? "Priority" : DETAIL_LABELS[key] || key, value])) });
+      return setModal({ type: "view", title: t("Details") + " · " + (item?.n || item?.id || ""), values: Object.fromEntries(Object.entries(item).map(([key, value]) => [key === "p" && name === "complaints" ? "Priority" : DETAIL_LABELS[key] || key, value])) });
     }
     if (action === "Edit") return setModal({ type: "form", mode: "edit", index: i, values: { ...item } });
     if (action === "Assign") return setModal({ type: "assign", index: i, values: { driver: "" } });
     if (["Ban", "Remove", "Cancel", "Reject"].includes(action)) return setModal({ type: "confirm", index: i, action, values: item });
-    const next = cfg.act(data, i, action);
-    if (next !== data) setData(next);
+    try {
+      const id = item.id;
+      if (name === "applications" && action === "Approve") await api.applications.approve(id);
+      else if (name === "requests" && action === "Approve") await api.requests.approve(item.requestId || id);
+      else if (name === "complaints" && action === "Resolve") await api.complaints.resolve(item.complaintId || id);
+      else if (name === "drivers" && action === "Activate") await api.drivers.activate(item.userId || id);
+      else if (name === "riders" && action === "Activate") await api.riders.activate(item.userId || id);
+      else if (name === "reviews" && action === "Flag") await api.reviews.toggleFlag(id);
+      else if (name === "notifications" && action === "read") await api.notifications.markRead(id);
+      else { const next = cfg.act(data, i, action); if (next !== data) setData(next); return; }
+      await loadData();
+    } catch (error) { setLoadError(error?.message || "The action could not be saved."); }
   };
   const add = () => setModal({ type: "form", mode: "add", values: makeDefaults() });
   const saveModal = () => {
