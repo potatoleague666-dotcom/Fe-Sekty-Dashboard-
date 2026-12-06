@@ -137,10 +137,10 @@ export default function Settings() {
 
         <div className="cd">
           <b>{t("Preferences")}</b>
-          <Row title="Email notifications" desc="Receive updates by email"><Toggle checked={s.emailNotif} onChange={set("emailNotif")} /></Row>
+          <Row title="Email notifications" desc="Saved preference; SMTP email delivery is not configured yet"><Toggle checked={s.emailNotif} onChange={set("emailNotif")} /></Row>
           <Row title="New driver alerts" desc="When a driver applies to join"><Toggle checked={s.driverAlerts} onChange={set("driverAlerts")} /></Row>
           <Row title="Complaint alerts" desc="When a new complaint is filed"><Toggle checked={s.complaintAlerts} onChange={set("complaintAlerts")} /></Row>
-          <Row title="Weekly report" desc="Summary every Monday"><Toggle checked={s.weeklyReport} onChange={set("weeklyReport")} /></Row>
+          <Row title="Weekly report" desc="Saved preference; weekly report scheduling is not configured yet"><Toggle checked={s.weeklyReport} onChange={set("weeklyReport")} /></Row>
         </div>
 
         <div className="cd">
