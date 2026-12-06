@@ -4,6 +4,10 @@ import { p } from "../config";
 import { api } from "../api/client";
 import { useLanguage } from "../i18n";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1";
+const API_ORIGIN = API_URL.endsWith("/api/v1") ? API_URL.slice(0, -7) : API_URL;
+const assetUrl = (value) => !value ? "" : /^https?:\/\//i.test(value) ? value : `${API_ORIGIN}${value.startsWith("/") ? value : `/${value}`}`;
+
 export default function Topbar({ placeholder = "Search…", value, onChange, hideSearch = false }) {
   const navigate = useNavigate();
   const { t } = useLanguage();
@@ -28,7 +32,7 @@ export default function Topbar({ placeholder = "Search…", value, onChange, hid
         name: data.fullName || "",
         email: data.email || "",
         phone: data.phone || "",
-        photo: data.photoUrl || "",
+        photo: assetUrl(data.photoUrl),
       });
     }).catch(() => {
       if (alive) setProfileError(t("Could not load administrator profile."));
@@ -85,7 +89,7 @@ export default function Topbar({ placeholder = "Search…", value, onChange, hid
       const response = await api.settings.uploadPhoto(file);
       const data = response?.data ?? response ?? {};
       if (!data.photoUrl) throw new Error(t("The server did not return the uploaded photo URL."));
-      setProfile((old) => ({ ...old, photo: data.photoUrl }));
+      setProfile((old) => ({ ...old, photo: assetUrl(data.photoUrl) }));
     } catch (error) {
       setProfileError(error?.message || t("Could not upload profile photo."));
     } finally {
