@@ -520,6 +520,7 @@ export const CONFIGS = {
     placeholder: "Search emergency alerts…",
     layout: "table",
     headers: ["Time", "Student", "Trip", "Message", "Status", "Actions"],
+    data: [],
     filters: [
       { f: "all", label: "All" },
       { f: "open", label: "Open" },
