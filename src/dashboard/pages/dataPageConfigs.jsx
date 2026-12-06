@@ -359,7 +359,7 @@ export const CONFIGS = {
           <div>
             {bt(run, i, "View")}
             {bt(run, i, "Edit")}
-            {x.s === "Inactive" && bt(run, i, "Activate", "f")}
+            {x.s === "Inactive" ? bt(run, i, "Activate", "f") : bt(run, i, "Deactivate", "d")}
           </div>
         </div>
       </div>
