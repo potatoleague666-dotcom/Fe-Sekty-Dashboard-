@@ -63,7 +63,7 @@ export default function Dashboard() {
       {error && <div className="cd" role="alert" style={{ padding: 12, color: "#a33" }}>{error}</div>}
       <div className="gr" style={{ gridTemplateColumns: "repeat(5,1fr)" }}>
         <Stat label={t("Total Users")} value={summary ? String(summary.totalUsers ?? 0) : "—"} sub="Registered accounts" to={p("/riders")} onClick={() => navigate(p("/riders"))} />
-        <Stat label={t("Active Drivers")} value={summary ? String(summary.totalDrivers ?? 0) : "—"} sub="Driver profiles" to={p("/drivers")} onClick={() => navigate(p("/drivers"))} />
+        <Stat label={t("Active Drivers")} value={summary ? String(summary.activeDrivers ?? 0) : "—"} sub="Driver profiles" to={p("/drivers")} onClick={() => navigate(p("/drivers"))} />
         <Stat label={t("Rides (this month)")} value={summary ? String(summary.ridesThisMonth ?? 0) : "—"} sub="Last 30 days" to={p("/rides")} onClick={() => navigate(p("/rides"))} />
         <Stat label={t("Active Routes")} value={summary ? String(summary.activeRoutes ?? 0) : "—"} sub="Enabled routes" to={p("/routes")} onClick={() => navigate(p("/routes"))} />
         <Stat amber label={t("Pending Approvals")} value={summary ? String(summary.pendingApplications ?? 0) : "—"} sub={t("Review now")} to={p("/applications")} onClick={() => navigate(p("/applications"))} />
