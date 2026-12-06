@@ -44,7 +44,7 @@ export default function Dashboard() {
   const chart = useMemo(() => {
     const rows = Array.isArray(overview) ? overview : [];
     const values = rows.map((x) => Number(x.rides || 0));
-    const labels = rows.map((x) => new Date(x.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+    const labels = rows.map((x) => x.label || (x.date ? new Date(x.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : ""));
     const max = Math.max(1, ...values);
     const step = values.length > 1 ? 360 / (values.length - 1) : 0;
     const points = values.map((value, i) => [40 + i * step, 110 - (value / max) * 85]);
@@ -84,6 +84,7 @@ export default function Dashboard() {
           <p {...go("/complaints")}>Open complaints: {summary?.openComplaints ?? 0}</p>
           <p {...go("/requests")}>Pending requests: {summary?.pendingRequests ?? "—"}</p>
           <p {...go("/riders")}>Banned riders: {summary?.bannedRiders ?? 0}</p>
+          <p {...go("/emergencies")}>Open emergency alerts: {summary?.openEmergencies ?? 0}</p>
         </div>
       </div>
       <div className="gr" style={{ gridTemplateColumns: "1fr 1fr 1fr" }}>
