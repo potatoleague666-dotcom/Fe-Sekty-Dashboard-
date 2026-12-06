@@ -246,6 +246,7 @@ export const api = {
       patch(`/routes/${id}`, data),
     activate: (id) =>
       post(`/routes/${id}/activate`),
+    deactivate: (id) => post(`/routes/${id}/deactivate`),
   },
 
   notifications: {
