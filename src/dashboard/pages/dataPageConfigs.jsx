@@ -187,12 +187,14 @@ export const CONFIGS = {
     ],
     filters: [
       { f: "all", label: "All" },
-      { f: "rider", label: "Sort by Rider" },
-      { f: "driver", label: "Sort by Driver" },
+      { f: "pending", label: "Pending" },
+      { f: "accepted", label: "Accepted" },
+      { f: "rejected", label: "Rejected" },
+      { f: "cancelled", label: "Cancelled" },
     ],
     sortText: "Sort: Newest",
     exportBtn: true,
-    match: (x, f) => ["rider", "driver"].includes(f) ? (x.requesterRole || x.role || "Rider").toLowerCase() === f : f === "all" || x.s.toLowerCase() === f,
+    match: (x, f) => f === "all" || x.s.toLowerCase() === f,
     row: (x, i, run) => (
       <tr>
         <td>
@@ -234,7 +236,8 @@ export const CONFIGS = {
     filters: [
       { f: "all", label: "All" },
       { f: "open", label: "Open" },
-            { f: "resolved", label: "Resolved" },
+      { f: "inreview", label: "In Review" },
+      { f: "resolved", label: "Resolved" },
     ],
     sortText: "Sort: Newest",
     exportBtn: true,
@@ -273,7 +276,7 @@ export const CONFIGS = {
     sub: "All rides on the platform",
     placeholder: "Search rides…",
     layout: "table",
-    headers: ["ID", "Rider", "Driver", "Route", "Date", "Status", "Actions"],
+    headers: ["ID", "Driver", "Origin", "Destination", "Departure", "Status", "Actions"],
     stats: [
       { label: "Total Rides", value: "486", sub: "+15% this month" },
       { label: "In Progress", value: "23", sub: "Live" },
@@ -290,9 +293,9 @@ export const CONFIGS = {
         <td>
           <Who n={x.n} />
         </td>
-        <td>{x.d}</td>
-        <td>{x.r}</td>
-        <td>{x.t}</td>
+        <td>{x.origin}</td>
+        <td>{x.destination}</td>
+        <td>{x.t ? new Date(x.t).toLocaleString() : "—"}</td>
         <td>
           <Pill s={x.s} />
         </td>
