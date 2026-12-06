@@ -148,14 +148,57 @@ export default function DataPage({ name }) {
     try { await api.notifications.markAllRead(); await loadData(); }
     catch (error) { setLoadError(error?.message || "Could not mark notifications as read."); }
   };
-  const pageStats = name === "admin" ? [
-    { label: "Total Admins", value: String(data.length), sub: "Admin accounts" },
-    { label: "Active Now", value: String(data.filter((x) => x.s === "Active").length), sub: "Online" },
-  ] : name === "applications" ? [
-    { label: "Total Applications", value: String(data.length), sub: "Driver requests" },
-    { label: "Pending Review", value: String(data.filter((x) => x.status === "Pending").length), sub: "Awaiting admin decision", amber: true },
-    { label: "Access Granted", value: String(data.filter((x) => x.status === "Approved").length), sub: "Approved applications" },
-  ] : cfg.stats;
+  const pageStats = (() => {
+    const count = (predicate) => data.filter(predicate).length;
+    if (name === "admin") return [
+      { label: "Total Admins", value: String(data.length), sub: "Admin accounts" },
+      { label: "Active Now", value: String(count((x) => x.s === "Active")), sub: "Active accounts" },
+    ];
+    if (name === "applications") return [
+      { label: "Total Applications", value: String(data.length), sub: "Driver requests" },
+      { label: "Pending Review", value: String(count((x) => x.status === "Pending")), sub: "Awaiting admin decision", amber: true },
+      { label: "Access Granted", value: String(count((x) => x.status === "Approved")), sub: "Approved applications" },
+    ];
+    if (name === "riders") return [
+      { label: "Total Riders", value: String(data.length), sub: "Registered student accounts" },
+      { label: "Active", value: String(count((x) => x.s === "Active")), sub: "Active accounts" },
+      { label: "Banned", value: String(count((x) => x.s === "Banned")), sub: "Disabled accounts" },
+      { label: "Pending ID Verification", value: String(count((x) => x.id === "Pending")), sub: "Requires review", amber: true },
+    ];
+    if (name === "drivers") return [
+      { label: "Total Drivers", value: String(data.length), sub: "Approved drivers" },
+      { label: "Active", value: String(count((x) => x.s !== "Banned")), sub: "Enabled accounts" },
+      { label: "Banned", value: String(count((x) => x.s === "Banned")), sub: "Disabled accounts" },
+    ];
+    if (name === "requests") return [
+      { label: "Total Requests", value: String(data.length), sub: "Ride bookings" },
+      { label: "Pending", value: String(count((x) => x.s === "Pending")), sub: "Awaiting driver response", amber: true },
+      { label: "Accepted", value: String(count((x) => x.s === "Accepted" || x.s === "Completed")), sub: "Accepted bookings" },
+      { label: "Rejected", value: String(count((x) => x.s === "Rejected" || x.s === "Cancelled")), sub: "Declined or cancelled" },
+    ];
+    if (name === "complaints") return [
+      { label: "Open", value: String(count((x) => x.s === "Open")), sub: "Needs action", amber: true },
+      { label: "In Review", value: String(count((x) => x.s === "In Review")), sub: "Being handled" },
+      { label: "Resolved", value: String(count((x) => x.s === "Resolved")), sub: "Closed complaints" },
+    ];
+    if (name === "rides") return [
+      { label: "Total Rides", value: String(data.length), sub: "Published trips" },
+      { label: "In Progress", value: String(count((x) => x.s === "In Progress")), sub: "Currently active" },
+      { label: "Completed", value: String(count((x) => x.s === "Completed")), sub: "Completed trips" },
+      { label: "Cancelled", value: String(count((x) => x.s === "Cancelled")), sub: "Cancelled trips" },
+    ];
+    if (name === "routes") return [
+      { label: "Total Routes", value: String(data.length), sub: "Saved routes" },
+      { label: "Active", value: String(count((x) => x.s === "Active")), sub: "Available routes" },
+      { label: "Inactive", value: String(count((x) => x.s === "Inactive")), sub: "Disabled routes" },
+    ];
+    if (name === "emergencies") return [
+      { label: "Total Alerts", value: String(data.length), sub: "Emergency reports" },
+      { label: "Open", value: String(count((x) => x.s === "Open")), sub: "Needs immediate review", amber: true },
+      { label: "Resolved", value: String(count((x) => x.s === "Resolved")), sub: "Reviewed alerts" },
+    ];
+    return cfg.stats;
+  })();
 
   const exportCsv = () => {
     const rows = list.map(([x]) => x);
@@ -262,7 +305,12 @@ export default function DataPage({ name }) {
       {loadError && <div className="cd" role="alert" style={{ padding: 12, color: "#a33" }}>{loadError}</div>}
       {loading && <div className="cd" style={{ padding: 16 }}>Loading live data…</div>}
       {!loading && !loadError && data.length === 0 && <div className="cd" style={{ padding: 16 }}>No records have been saved in the database yet.</div>}
-      {cfg.extra}
+      {name === "reviews" && (
+        <div className="gr" style={{ gridTemplateColumns: "1fr 1fr" }}>
+          <Stat label={t("Average rating")} value={data.length ? (data.reduce((sum, x) => sum + Number(x.st || 0), 0) / data.length).toFixed(1) : "—"} sub={"From " + data.length + " loaded reviews"} />
+          <Stat label={t("Flagged reviews")} value={String(data.filter((x) => x.flagged || x.flag).length)} sub="Reviews marked for review" />
+        </div>
+      )}
 
       {(cfg.filters || cfg.sortText || cfg.exportBtn || cfg.filterBtn) && (
         <div className="tb">
