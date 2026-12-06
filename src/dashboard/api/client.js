@@ -6,7 +6,7 @@ const API_URL =
 const TOKEN_KEY = "fs-token";
 const REFRESH_KEY = "fs-refresh-token";
 const CLIENT_ID = import.meta.env.VITE_OIDC_CLIENT_ID || "FeSekty_Mobile";
-const API_ORIGIN = API_URL.replace(/\\/api\\/v1\\/?$/, "");
+const API_ORIGIN = API_URL.endsWith("/api/v1") ? API_URL.slice(0, -7) : API_URL;
 
 export const getToken = () => {
   try {
