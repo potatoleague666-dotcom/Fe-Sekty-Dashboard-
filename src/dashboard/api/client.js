@@ -197,6 +197,7 @@ export const api = {
       post(`/riders/${id}/ban`, { reason }),
     activate: (id) =>
       post(`/riders/${id}/activate`),
+    verifyStudent: (id) => post(`/riders/${id}/verify-student`),
   },
 
   drivers: {
@@ -273,6 +274,11 @@ export const api = {
 
   audit: {
     list: (params) => get("/audit-log", params),
+  },
+
+  emergencies: {
+    list: (params) => get("/emergencies", params),
+    resolve: (id, reason) => post(`/emergencies/${id}/resolve`, { reason }),
   },
 
   reports: {
